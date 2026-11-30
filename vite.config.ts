@@ -15,9 +15,13 @@ export default defineConfig(async () => {
   return {
     base,
     plugins,
-    // the large third-party art archives live under /public – the game only uses src/assets
-    publicDir: false,
-    build: { chunkSizeWarningLimit: 1800 },
+    // `static/` holds only the web-app manifest and icons. (The large third-party art archives live under /public and are not used by the game.)
+    publicDir: 'static',
+    build: {
+      // Phaser is ~1.2 MB on its own: its own chunk means a game-code update does not force players to re-download it
+      rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
+      chunkSizeWarningLimit: 1500,
+    },
     server: { host: true },
     test: { environment: 'node', include: ['tests/**/*.test.ts'] },
   };

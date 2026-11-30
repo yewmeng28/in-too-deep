@@ -294,3 +294,17 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .hlabels:not(.hidden) .hlabel { animation: labelin .5s ease-out .7s both; }
 @keyframes labelin { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .overlay.title.leaving, .overlay.title.leaving * , .hlabels .hlabel { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* catch card: air between FISH AGAIN and the two smaller buttons (.row.tight used to zero the margin) */
+.card .res-actions.row { margin: 16px 0 0; gap: 14px; }
+.card .res-actions .btn { padding-left: 16px; padding-right: 16px; }
+/* fish info page: its own near-solid panel, so the text stays readable over the room backdrop */
+.fish-detail { background: rgba(8, 17, 34, .9); border: 2px solid rgba(255,255,255,.2); border-radius: 16px; padding: 12px 14px; }
+.fish-detail .fd-art { background: rgba(4, 12, 28, .9); }
+.fish-detail dd, .fish-detail dt, .fish-detail .small, .fish-detail .stars { text-shadow: none; }
+
+/* collection: a flex box that centres content and scrolls clips the TOP of tall content (the name and the difficulty stars) where it can't be reached */
+.fish-detail { align-items: flex-start; }
+.fish-detail .fd-art { position: sticky; top: 0; align-self: flex-start; }
+.fd-info .stars { line-height: 1.5; padding-top: 2px; white-space: nowrap; overflow: visible; }
+.fish-card .tag { white-space: nowrap; line-height: 1.4; }

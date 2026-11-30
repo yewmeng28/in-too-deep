@@ -1,0 +1,30 @@
+{
+  "_note": "Expected production assets (paths relative to public/assets/harbour). transparent: alpha required. min_w/min_h: minimum pixels. frames/frame_w/frame_h: sprite sheets are horizontal strips. required: needed for the production preview.",
+  "assets": {
+    "backgrounds/harbour-composite.png": {"transparent": false, "min_w": 2048, "min_h": 1152, "aspect": "16:9", "required": false},
+    "backgrounds/sky.png":               {"transparent": false, "min_w": 2048, "min_h": 1152, "required": true},
+    "backgrounds/distant-coastline.png": {"transparent": true,  "min_w": 1024, "required": true},
+    "backgrounds/background-village.png":{"transparent": true,  "min_w": 600,  "required": true},
+    "backgrounds/water-background.png":  {"transparent": false, "min_w": 2048, "required": true},
+    "buildings/fish-market.png":         {"transparent": true,  "min_w": 600,  "required": true},
+    "buildings/gear-shop.png":           {"transparent": true,  "min_w": 400,  "required": true},
+    "buildings/boat-workshop.png":       {"transparent": true,  "min_w": 400,  "required": true},
+    "buildings/research-journal.png":    {"transparent": true,  "min_w": 300,  "required": true},
+    "boats/player-boat.png":             {"transparent": true,  "min_w": 500,  "required": true},
+    "props/dock-planks.png":             {"transparent": false, "min_w": 1024, "required": true},
+    "props/dock-post.png":               {"transparent": true,  "min_w": 128,  "required": true},
+    "props/crate.png":                   {"transparent": true,  "min_w": 128,  "required": true},
+    "props/barrel.png":                  {"transparent": true,  "min_w": 128,  "required": true},
+    "props/fishing-net.png":             {"transparent": true,  "min_w": 128,  "required": true},
+    "props/lantern.png":                 {"transparent": true,  "min_w": 64,   "required": true},
+    "props/life-ring.png":               {"transparent": true,  "min_w": 64,   "required": true},
+    "props/rope.png":                    {"transparent": true,  "min_w": 64,   "required": true},
+    "water/wave-spritesheet.png":        {"transparent": true, "sheet": {"frames": 8, "frame_w": 512, "frame_h": 512}},
+    "water/ripple-spritesheet.png":      {"transparent": true, "sheet": {"frames": 8, "frame_w": 256, "frame_h": 256}},
+    "water/splash-spritesheet.png":      {"transparent": true, "sheet": {"frames": 8, "frame_w": 256, "frame_h": 256}},
+    "animations/seagull-flying.png":     {"transparent": true, "sheet": {"frames": 8, "frame_w": 256, "frame_h": 256}},
+    "animations/flag-animation.png":     {"transparent": true, "sheet": {"frames": 6, "frame_w": 128, "frame_h": 192}}
+  },
+  "name_pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.png$",
+  "allowed_extra_formats": {"backgrounds": [".webp"]}
+}

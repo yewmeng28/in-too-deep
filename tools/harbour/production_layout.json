@@ -1,0 +1,23 @@
+{
+  "_note": "Layer order follows docs/ART_BIBLE.md (back to front). Canvas 2048x1152. x,y = top-left anchor, or anchor 'bottom-left'/'bottom-center' places the asset's bottom edge at y. width = scaled width in px (aspect preserved; omitted = native). These positions are STARTING POINTS to tune once real art exists. Missing assets are skipped and reported, never replaced.",
+  "canvas": [2048, 1152],
+  "layers": [
+    {"file": "backgrounds/sky.png",                "x": 0,    "y": 0,    "width": 2048},
+    {"file": "backgrounds/distant-coastline.png",  "x": 900,  "y": 330,  "width": 1148},
+    {"file": "backgrounds/background-village.png", "x": 560,  "y": 40,   "width": 900},
+    {"file": "backgrounds/water-background.png",   "x": 0,    "y": 560,  "width": 2048},
+    {"file": "buildings/fish-market.png",          "x": 0,    "y": 640,  "anchor": "bottom-left", "width": 780},
+    {"file": "buildings/gear-shop.png",            "x": 640,  "y": 700,  "anchor": "bottom-left", "width": 480},
+    {"file": "buildings/boat-workshop.png",        "x": 1000, "y": 700,  "anchor": "bottom-left", "width": 520},
+    {"file": "buildings/research-journal.png",     "x": 1400, "y": 700,  "anchor": "bottom-left", "width": 380},
+    {"file": "props/dock-planks.png",              "x": 0,    "y": 760,  "width": 1700},
+    {"file": "boats/player-boat.png",              "x": 1560, "y": 760,  "anchor": "bottom-left", "width": 460},
+    {"file": "props/barrel.png",                   "x": 520,  "y": 800,  "anchor": "bottom-left", "width": 120},
+    {"file": "props/life-ring.png",                "x": 1080, "y": 820,  "anchor": "bottom-left", "width": 90},
+    {"file": "props/lantern.png",                  "x": 480,  "y": 560,  "anchor": "bottom-left", "width": 60},
+    {"file": "props/crate.png",                    "x": 380,  "y": 1000, "anchor": "bottom-left", "width": 220},
+    {"file": "props/fishing-net.png",              "x": 20,   "y": 1150, "anchor": "bottom-left", "width": 340},
+    {"file": "props/dock-post.png",                "x": 1000, "y": 1100, "anchor": "bottom-left", "width": 170},
+    {"file": "props/rope.png",                     "x": 1000, "y": 1000, "anchor": "bottom-left", "width": 170}
+  ]
+}

@@ -8,7 +8,9 @@ import random
 import sys
 from PIL import Image, ImageDraw
 
-W, H = 320, 180
+W0, H = 320, 180          # the original (hotspot) coordinate space
+OX = 40                   # extra scene drawn beyond each side so the ends clear an iPhone's notch / rounded corners
+W = W0 + 2 * OX           # 400 px wide frame; all drawing below uses the ORIGINAL x coordinates (x=0 is frame column OX)
 HORIZON = 104
 FRAME = int(os.environ.get("FRAME", 0))
 NFRAMES = 16
@@ -50,9 +52,28 @@ def lerp(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
+class Shift:
+    """pixel-access proxy: x is in original coordinates, writes outside the frame are ignored"""
+    def __init__(self, raw): self.raw = raw
+    def __getitem__(self, k): return self.raw[k[0] + OX, k[1]]
+    def __setitem__(self, k, v):
+        if 0 <= k[0] + OX < W and 0 <= k[1] < H: self.raw[k[0] + OX, k[1]] = v
+
+
+class OffDraw:
+    """ImageDraw wrapper that translates x by OX (original coordinates in, frame coordinates out)"""
+    def __init__(self, im): self.im = ImageDraw.Draw(im)
+    def _pts(self, pts): return [(x + OX, y) for x, y in pts]
+    def rectangle(self, b, **kw): self.im.rectangle([b[0] + OX, b[1], b[2] + OX, b[3]], **kw)
+    def ellipse(self, b, **kw): self.im.ellipse([b[0] + OX, b[1], b[2] + OX, b[3]], **kw)
+    def line(self, pts, **kw): self.im.line(self._pts(pts), **kw)
+    def polygon(self, pts, **kw): self.im.polygon(self._pts(pts), **kw)
+    def point(self, xy, **kw): self.im.point((xy[0] + OX, xy[1]), **kw)
+
+
 # ---------- layer 1: sky, headland, sea (no outlines) ----------
 base = Image.new("RGB", (W, H))
-bp = base.load()
+bp = Shift(base.load())
 
 SKY = [(40, 100, 212), (66, 134, 230), (100, 168, 242), (150, 202, 250), (204, 232, 252)]
 for y in range(HORIZON + 1):
@@ -60,9 +81,9 @@ for y in range(HORIZON + 1):
     i = min(int(t), len(SKY) - 2)
     f = t - i
     f = min(1.0, max(0.0, (f - 0.4) / 0.2))
-    for x in range(W):
+    for x in range(-OX, W0 + OX):
         bp[x, y] = SKY[i + 1] if bayer(x, y) < f else SKY[i]
-sky_copy = base.copy()
+sky_copy = base.copy()  # raw frame coordinates
 
 
 def cloud(cx, cy, s):
@@ -75,7 +96,7 @@ def cloud(cx, cy, s):
                 if dx * dx + dy * dy <= r * r and cy + oy + dy <= cy + 6 * s:
                     mask.add((cx + ox + dx, cy + oy + dy))
     for (x, y) in mask:
-        if not (0 <= x < W and 0 <= y < H):
+        if not (-OX <= x < W0 + OX and 0 <= y < H):
             continue
         if (x, y + 2) not in mask:
             c = (176, 190, 232)
@@ -91,19 +112,23 @@ cloud(268 + swing(3, 2.0), 24, 2)
 cloud(46 + swing(4, 4.0), 12, 1)
 cloud(196 + swing(4, 1.0), 44, 1)
 cloud(312 + swing(4, 3.0), 52, 1)
+cloud(-22 + swing(3, 1.0), 32, 2)
+cloud(352 + swing(3, 5.0), 18, 2)
+cloud(-6 + swing(4, 2.5), 60, 1)
+cloud(338 + swing(4, 0.5), 40, 1)
 
-bd = ImageDraw.Draw(base)
+bd = OffDraw(base)
 
 # distant rock arch (hazy)
 HAZE = (110, 150, 184)
 HAZE_L = (140, 180, 206)
-bd.polygon([(262, HORIZON), (270, 88), (284, 78), (304, 74), (320, 76), (320, HORIZON)], fill=HAZE)
+bd.polygon([(262, HORIZON), (270, 88), (284, 78), (304, 74), (320, 76), (336, 80), (352, 87), (360, 94), (360, HORIZON)], fill=HAZE)
 bd.polygon([(284, 78), (304, 74), (320, 76), (320, 80), (300, 80)], fill=HAZE_L)
 for y in range(88, HORIZON + 1):
     for x in range(292, 316):
         if ((x - 304) / 12) ** 2 + ((y - HORIZON) / 16) ** 2 <= 1:
-            bp[x, y] = sky_copy.getpixel((x, y))
-for x in range(268, 320, 3):
+            bp[x, y] = sky_copy.getpixel((x + OX, y))
+for x in range(268, 360, 3):
     bd.point((x, 74 + abs(x - 296) // 6), fill=GREEN2)
 
 # headland
@@ -177,15 +202,15 @@ for y in range(HORIZON, H):
     t = (y - HORIZON) / (H - HORIZON) * (len(SEA) - 1)
     i = min(int(t), len(SEA) - 2)
     f = min(1.0, max(0.0, ((t - i) - 0.3) / 0.4))
-    for x in range(W):
+    for x in range(-OX, W0 + OX):
         bp[x, y] = SEA[i + 1] if bayer(x, y) < f else SEA[i]
 rw = random.Random(11)
 dashes = []
 for y in range(HORIZON + 2, H):
-    n = 2 + (y - HORIZON) // 9
+    n = (2 + (y - HORIZON) // 9) * W // W0
     ln = 2 + (y - HORIZON) // 14
     for _ in range(n):
-        x = rw.randint(0, W - 1)
+        x = rw.randint(-OX, W0 + OX - 1)
         light = rw.random() < 0.7
         c = (196, 240, 252) if light else (20, 96, 168)
         length = rw.randint(ln, ln + 4)
@@ -197,7 +222,7 @@ for x, y, length, c, light, ph in dashes:
     off = [0, 1, 2, 1][(t // 2) % 4] * (1 if light else -1)
     for k in range(length):
         xx = x + k + off
-        if 0 <= xx < W:
+        if -OX <= xx < W0 + OX:
             bp[xx, y] = c
 # foam at cliff base
 for x in range(138, 288):
@@ -210,18 +235,19 @@ for x in range(138, 288):
 def shadow(x0, y0, x1, y1, c=(12, 74, 140), p=0.55):
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
-            if 0 <= x < W and bayer(x + 1 + [0, 1, 0, -1][(FRAME // 2 + y // 2) % 4], y) < p:
+            if -OX <= x < W0 + OX and bayer(x + 1 + [0, 1, 0, -1][(FRAME // 2 + y // 2) % 4], y) < p:
                 bp[x, y] = c
 
 
 # reflections / shadows on water
-shadow(0, 147, 232, 158)
-shadow(0, 147, 232, 152, p=0.85)
+shadow(-OX, 147, 232, 158)
+shadow(-OX, 147, 232, 152, p=0.85)
 shadow(240, 133 + BOB, 316, 142 + BOB)
+shadow(336, 147, 360, 158)  # reflection of the new right-hand quay props
 
 # ---------- layer 2: objects (outlined) ----------
 obj = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-d = ImageDraw.Draw(obj)
+d = OffDraw(obj)
 
 
 def R(x0, y0, x1, y1, c):
@@ -264,18 +290,18 @@ def lantern(x, y):
 
 # --- dock deck (back) ---
 DECK_END = 228
-R(0, 128, DECK_END, 140, WOOD_L)
+R(-OX, 128, DECK_END, 140, WOOD_L)
 for ry, band in [(131, 0), (134, 1), (137, 2), (140, 3)]:
-    L(0, ry, DECK_END, ry, WOOD_M)
-    for x in range(band * 5 % 14, DECK_END, 14):
+    L(-OX, ry, DECK_END, ry, WOOD_M)
+    for x in range(band * 5 % 14 - 42, DECK_END, 14):
         L(x, ry - 3 if ry > 131 else 128, x, ry - 1, WOOD_M)
-R(0, 141, DECK_END, 141, WOOD_L)
-R(0, 142, DECK_END, 146, WOOD_M)
-R(0, 146, DECK_END, 146, WOOD_D)
-for x in range(6, DECK_END, 22):
+R(-OX, 141, DECK_END, 141, WOOD_L)
+R(-OX, 142, DECK_END, 146, WOOD_M)
+R(-OX, 146, DECK_END, 146, WOOD_D)
+for x in range(6 - 44, DECK_END, 22):
     L(x, 142, x, 145, WOOD_D)
 # pilings
-for x in range(10, DECK_END, 22):
+for x in range(10 - 44, DECK_END, 22):
     R(x, 147, x + 4, 162, WOOD_DD)
     L(x, 147, x, 162, WOOD_D)
     R(x - 1, 158, x + 5, 158, (190, 236, 250))
@@ -463,7 +489,7 @@ lantern(175, 106)
 
 _main_obj, _main_d = obj, d
 obj = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-d = ImageDraw.Draw(obj)
+d = OffDraw(obj)
 # --- boat (moored, right) ---
 bx = 240
 # reflection stays on base layer; hull
@@ -515,14 +541,14 @@ _shift = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 _shift.paste(boat_layer, (0, BOB))
 obj.alpha_composite(_shift)
 # --- foreground deck ---
-R(0, 164, W, 165, WOOD_L)
-R(0, 166, W, 179, WOOD_L)
-L(0, 164, W, 164, WOOD_D)
+R(-OX, 164, W0 + OX, 165, WOOD_L)
+R(-OX, 166, W0 + OX, 179, WOOD_L)
+L(-OX, 164, W0 + OX, 164, WOOD_D)
 for ry, band in [(169, 0), (173, 1), (177, 2)]:
-    L(0, ry, W, ry, WOOD_M)
-    for x in range((band * 9) % 22, W, 22):
+    L(-OX, ry, W0 + OX, ry, WOOD_M)
+    for x in range((band * 9) % 22 - 44, W0 + OX, 22):
         L(x, ry - 3, x, ry - 1, WOOD_M)
-for x in range(0, W, 3):
+for x in range(-OX, W0 + OX, 3):
     if (x * 7) % 11 == 0:
         P(x, 167, WOOD_M)
         P(x + 1, 175, WOOD_D)
@@ -574,6 +600,50 @@ for _ in range(10):
 for _ in range(16):
     x, y = rb.randint(1, 26), rb.randint(154, 178)
     P(x, y, rb.choice([(246, 150, 170), (255, 178, 80), (255, 236, 150)]))
+# --- extension props (the 40 px beyond each side of the original frame) ---
+def lamp_post(x, y_top, y_base):
+    R(x, y_top + 6, x + 2, y_base, WOOD_DD)
+    L(x, y_top + 6, x, y_base, WOOD_D)
+    R(x - 2, y_base - 3, x + 4, y_base, WOOD_D)
+    R(x - 3, y_top, x + 5, y_top + 5, DARK)
+    R(x - 2, y_top + 1, x + 4, y_top + 4, GOLD)
+    R(x, y_top + 2, x + 2, y_top + 3, GOLD_L)
+    R(x - 4, y_top - 1, x + 6, y_top - 1, DARK)
+
+
+def crate(cx, cy, cw, ch):
+    R(cx, cy, cx + cw - 1, cy + ch - 1, WOOD_M)
+    R(cx, cy, cx + cw - 1, cy + 1, WOOD_L)
+    R(cx, cy, cx + 1, cy + ch - 1, WOOD_D)
+    R(cx + cw - 2, cy, cx + cw - 1, cy + ch - 1, WOOD_D)
+    R(cx, cy + ch - 2, cx + cw - 1, cy + ch - 1, WOOD_D)
+    L(cx + 2, cy + 2, cx + cw - 3, cy + ch - 3, WOOD_D)
+    L(cx + cw - 3, cy + 2, cx + 2, cy + ch - 3, WOOD_D)
+
+
+def rope_coil(x, y):
+    d.ellipse([x, y, x + 13, y + 7], fill=rgba(ROPE))
+    d.ellipse([x + 3, y + 2, x + 10, y + 5], fill=rgba((176, 146, 92)))
+    d.ellipse([x + 5, y + 3, x + 8, y + 4], fill=rgba(WOOD_DD))
+
+
+# left: lamp post on the back deck, fish crates + a net stack on the quay, a second bush, rope coil
+lamp_post(-20, 96, 131)
+post(-34, 142, 13, 28)
+crate(-16, 156, 14, 16)
+crate(-30, 168, 12, 10)
+rope_coil(-12, 148)
+# netting draped over the crates
+for k in range(5):
+    L(-16 + k * 3, 156, -14 + k * 3, 163, (120, 160, 150))
+    L(-14 + k * 3, 156, -16 + k * 3, 163, (120, 160, 150))
+# right: lamp post, barrel stack, crates on the quay, bollard
+lamp_post(340, 118, 163)
+barrel(324, 154, 11, 15)
+barrel(335, 158, 10, 13)
+barrel(328, 140, 10, 14)
+crate(346, 162, 12, 10)
+rope_coil(322, 168)
 # gulls perched
 PECK = FRAME in (5, 6, 11, 12)
 
@@ -617,9 +687,9 @@ frame.alpha_composite(obj)
 fp = frame.load()
 WING = {0: [(-1, 0), (-2, -1), (-3, -2)], 1: [(-1, 0), (-2, 0), (-3, 0)],
         2: [(-1, 1), (-2, 1), (-3, 2)], 3: [(-1, 0), (-2, 0), (-3, 0)]}
-for i, (gx, gy) in enumerate([(150, 40), (168, 30), (296, 50), (120, 54)]):
+for i, (gx, gy) in enumerate([(150, 40), (168, 30), (296, 50), (120, 54), (-14, 34), (340, 30)]):
     ph = i * 3
-    ax = gx + round(2 * math.sin(2 * math.pi * (FRAME + ph) / NFRAMES))
+    ax = OX + gx + round(2 * math.sin(2 * math.pi * (FRAME + ph) / NFRAMES))
     ay = gy + round(math.sin(4 * math.pi * (FRAME + ph) / NFRAMES))
     st = ((FRAME + i) % 4)
     for wx, wy in WING[st]:
@@ -629,13 +699,13 @@ for i, (gx, gy) in enumerate([(150, 40), (168, 30), (296, 50), (120, 54)]):
     fp[ax, ay + 1] = (180, 190, 210, 255)
 
 # lantern glow
-glow = [(9, 114), (66, 114), (84, 118), (108, 118), (122, 101), (164, 101), (176, 109)]
+glow = [(9, 114), (66, 114), (84, 118), (108, 118), (122, 101), (164, 101), (176, 109), (-19, 99), (341, 121)]
 for gx, gy in glow:
     R_ = 8
     for y in range(gy - R_, gy + R_ + 1):
-        for x in range(gx - R_, gx + R_ + 1):
+        for x in range(OX + gx - R_, OX + gx + R_ + 1):
             if 0 <= x < W and 0 <= y < H:
-                dist = ((x - gx) ** 2 + (y - gy) ** 2) ** 0.5
+                dist = ((x - OX - gx) ** 2 + (y - gy) ** 2) ** 0.5
                 if dist < R_ and bayer(x, y) < (1 - dist / R_) * 0.4:
                     r, g, b, a = fp[x, y]
                     nc = lerp((r, g, b), (255, 214, 120), 0.35)

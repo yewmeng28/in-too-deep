@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render the 16 animation frames of the pixel harbour and pack them into one 4x4 sprite sheet
-(src/assets/harbour/harbour-anim.png, 1280x720; each frame 320x180). Usage: build_harbour_sheet.py [out_png]"""
+(src/assets/harbour/harbour-anim.png, 1600x720; each frame 400x180 = the 320x180 hotspot space + 40 px of extra scene on each side). Usage: build_harbour_sheet.py [out_png]"""
 import os
 import subprocess
 import sys
@@ -17,8 +17,8 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, os.path.join(HERE, "draw_pixel_harbour.py"), os.path.join(tmp, "h")],
                        env={**os.environ, "FRAME": str(f)}, check=True, stdout=subprocess.DEVNULL)
         frames.append(Image.open(os.path.join(tmp, f"h-frame{f}.png")).convert("RGB"))
-sheet = Image.new("RGB", (320 * 4, 180 * 4))
+sheet = Image.new("RGB", (400 * 4, 180 * 4))
 for i, fr in enumerate(frames):
-    sheet.paste(fr, ((i % 4) * 320, (i // 4) * 180))
+    sheet.paste(fr, ((i % 4) * 400, (i // 4) * 180))
 sheet.save(OUT, optimize=True)
 print("saved", os.path.abspath(OUT), os.path.getsize(OUT) // 1024, "KB")

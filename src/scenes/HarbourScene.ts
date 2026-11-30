@@ -15,13 +15,13 @@ const SPOTS: { id: HarbourSpot; x: number; y: number; w: number; h: number }[] =
   { id: 'sign', x: 286, y: 146, w: 34, h: 34 },
 ];
 
-/** Always-visible signs so a new player can tell what each building is for (name, then what it does). */
+/** Signs shown over the buildings (as crisp page text, see FishingUI.setHarbourLabels). x / y are harbour-art pixels (the top-centre of the sign). */
 const LABELS: { x: number; y: number; icon: string; name: string; sub: string }[] = [
-  { x: 39, y: 30, icon: '🐟', name: 'FISH MARKET', sub: 'sell your fish' },
-  { x: 97, y: 55, icon: '🎣', name: 'GEAR SHOP', sub: 'buy better rods' },
-  { x: 143, y: 40, icon: '⛵', name: 'BOAT WORKSHOP', sub: 'boats & fish hold' },
-  { x: 188, y: 70, icon: '🔬', name: 'RESEARCH', sub: 'learn new skills' },
-  { x: 274, y: 36, icon: '⚓', name: 'SET SAIL', sub: 'go fishing' },
+  { x: 39, y: 24, icon: '🐟', name: 'FISH MARKET', sub: 'Sell fish for coins' },
+  { x: 97, y: 58, icon: '🎣', name: 'GEAR SHOP', sub: 'Buy better rods' },
+  { x: 143, y: 34, icon: '⛵', name: 'BOAT WORKSHOP', sub: 'Boats & fish hold' },
+  { x: 188, y: 70, icon: '🔬', name: 'RESEARCH', sub: 'Learn new skills' },
+  { x: 274, y: 30, icon: '⚓', name: 'SET SAIL', sub: 'Pick a fishing spot' },
 ];
 
 /**
@@ -55,6 +55,7 @@ export class HarbourScene extends Phaser.Scene {
       // full-bleed canvas: the core 320x180 area always fits, and a wider screen reveals the extra art on both sides
       cam.setZoom(fitZoom(this.scale.width, this.scale.height, HARBOUR_W, HARBOUR_H));
       cam.centerOn(HARBOUR_W / 2, HARBOUR_H / 2);
+      this.placeLabels(cam.zoom);
     };
     fit();
     this.scale.on('resize', fit);
@@ -71,7 +72,6 @@ export class HarbourScene extends Phaser.Scene {
     this.cloudsNear = this.add.tileSprite(-HARBOUR_PAD, 0, HARBOUR_SHEET_W, skyH, 'harbour-clouds-near').setOrigin(0).setDepth(-1);
     this.add.sprite(-HARBOUR_PAD, 0, 'harbour').setOrigin(0).setDepth(0).play('harbour-loop');
     this.hover = this.add.graphics().setDepth(5);
-    this.addLabels();
 
     for (const s of SPOTS) {
       const z = this.add.zone(s.x, s.y, s.w, s.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -87,18 +87,14 @@ export class HarbourScene extends Phaser.Scene {
     this.app.attachScene(this);
   }
 
-  private addLabels(): void {
-    const g = this.add.graphics().setDepth(6.5);
-    for (const l of LABELS) {
-      const t = this.add
-        .text(l.x, l.y, `${l.icon} ${l.name}\n${l.sub}`, { fontFamily: 'ui-rounded, system-ui, sans-serif', fontSize: '6px', fontStyle: 'bold', color: '#ffffff', align: 'center', lineSpacing: 1 })
-        .setOrigin(0.5, 0)
-        .setDepth(7)
-        .setResolution(4); // crisp when the camera zooms the 6 px text up
-      const b = t.getBounds();
-      g.fillStyle(0x0b1c30, 0.78).fillRoundedRect(b.x - 3, b.y - 2, b.width + 6, b.height + 4, 3);
-      g.lineStyle(1, 0xffe27a, 0.7).strokeRoundedRect(b.x - 3, b.y - 2, b.width + 6, b.height + 4, 3);
-    }
+  /** Project the signs to screen pixels (the camera is centred on the middle of the art) and let the page draw them crisply. */
+  private placeLabels(zoom: number): void {
+    const cx = this.scale.width / 2;
+    const cy = this.scale.height / 2;
+    this.app.ui.setHarbourLabels(
+      LABELS.map((l) => ({ ...l, x: cx + (l.x - HARBOUR_W / 2) * zoom, y: cy + (l.y - HARBOUR_H / 2) * zoom })),
+      zoom,
+    );
   }
 
   update(time: number, deltaMs: number): void {

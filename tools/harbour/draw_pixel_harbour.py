@@ -333,7 +333,9 @@ def barrel(x, y, w=10, h=13):
 # --- FISH MARKET (x 2..74) ---
 gable(38, 46, 76, 38, RED1, RED2, RED2)
 # chimney
-R(14, 54, 20, 66, CREAM_S)
+R(14, 54, 20, 66, (150, 112, 96))
+for _y in (58, 62):
+    L(14, _y, 20, _y, (118, 84, 72))
 R(13, 52, 21, 53, RED2)
 # round gable window
 d.ellipse([33, 58, 43, 68], fill=rgba(WOOD_DD))
@@ -341,8 +343,12 @@ d.ellipse([34, 59, 42, 67], fill=rgba((70, 120, 170)))
 L(38, 59, 38, 67, WOOD_DD)
 L(34, 63, 42, 63, WOOD_DD)
 # wall
-R(4, 78, 72, 130, CREAM)
-R(4, 124, 72, 130, CREAM_S)
+for _k, _y in enumerate(range(78, 131, 4)):  # horizontal planks; the bottom ones are darker, as if damp
+    _c = lerp(WOOD_L, WOOD_M, (_k % 3) * 0.3)
+    if _y > 118:
+        _c = lerp(_c, (70, 110, 150), 0.25)
+    R(4, _y, 72, min(130, _y + 3), _c)
+    L(4, min(130, _y + 3), 72, min(130, _y + 3), lerp(_c, DARK, 0.3))
 for bx in (4, 37, 70):
     R(bx, 78, bx + 2, 130, WOOD_D)
     L(bx, 78, bx, 130, WOOD_M)
@@ -392,9 +398,9 @@ lantern(9, 111)
 lantern(66, 111)
 
 # --- GEAR SHOP (x 78..116) ---
-R(78, 90, 114, 130, (170, 112, 66))
+R(78, 90, 114, 130, TEAL)
 for y in range(90, 130, 4):
-    L(78, y, 114, y, (150, 98, 58))
+    L(78, y, 114, y, TEAL_D)
 R(78, 90, 80, 130, WOOD_D)
 R(112, 90, 114, 130, WOOD_D)
 gable(96, 76, 90, 21, TEAL, TEAL_D, TEAL_D)
@@ -463,6 +469,9 @@ for a, b in [(147, 102), (153, 99), (151, 106)]:
     P(a + 1, b, RED1)
 lantern(121, 98)
 lantern(163, 98)
+for _ox, _c in ((119, WOOD_L), (122, (230, 210, 160))):  # oars leaning on the wall
+    L(_ox, 129, _ox + 4, 98, _c)
+    PG([(_ox + 2, 101), (_ox + 7, 101), (_ox + 5, 90)], _c)
 # crane
 R(168, 66, 170, 130, WOOD_D)
 L(168, 66, 168, 130, WOOD_M)
@@ -476,7 +485,9 @@ d.ellipse([189 + SW // 2, 82, 195 + SW // 2, 88], fill=rgba(WOOD_DD))
 R(190 + SW, 104, 194 + SW, 108, (90, 80, 80))
 
 # --- RESEARCH HOUSE (x 174..202) ---
-R(174, 100, 200, 130, CREAM_S)
+R(174, 100, 200, 130, (40, 44, 92))
+for _y in range(104, 130, 4):
+    L(174, _y, 200, _y, (28, 32, 70))
 R(174, 100, 200, 102, WOOD_D)
 for k in range(8):
     L(172 + k, 99 - k, 202 - k, 99 - k, PURPLE if k % 2 == 0 else PURPLE_D)
@@ -489,9 +500,12 @@ L(187, 105, 187, 109, WOOD_M)
 # door and window
 R(179, 114, 185, 130, WOOD_DD)
 R(180, 115, 184, 130, (120, 84, 150))
-R(189, 114, 197, 122, WOOD_DD)
-R(190, 115, 196, 121, (150, 200, 232))
-L(193, 115, 193, 121, WOOD_DD)
+d.ellipse([188, 113, 198, 123], fill=rgba(GOLD))
+d.ellipse([190, 115, 196, 121], fill=rgba((16, 24, 70)))
+P(194, 116, (250, 244, 206))
+P(195, 116, (250, 244, 206))
+P(191, 119, WHITE)
+P(195, 120, (160, 190, 255))
 # banner
 R(198, 104, 202, 120, PURPLE)
 PG([(198, 120), (202, 120), (200, 123)], PURPLE)
@@ -543,8 +557,12 @@ R(bx + 14, 111, bx + 22, 116, WOOD_D)
 # buoy
 d.ellipse([bx + 76, 128, bx + 82, 134], fill=rgba(RED1))
 P(bx + 78, 129, WHITE)
-# mooring line to dock
-L(bx + 2, 120, DECK_END - 2, 134, ROPE)
+
+# mooring line: drawn on its own layer UNDER the quay, so it runs behind the pier and only the bow end (which bobs with the boat) moves
+rope_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+_rd = OffDraw(rope_layer)
+_rd.line([(bx + 2, 120 + BOB), (DECK_END - 10, 138)], fill=rgba(ROPE))
+_rd.line([(bx + 2, 121 + BOB), (DECK_END - 10, 139)], fill=rgba((176, 146, 92)))
 
 boat_layer = obj
 obj, d = _main_obj, _main_d
@@ -691,6 +709,7 @@ for y in range(H):
                     break
 
 frame = base.convert("RGBA")
+frame.alpha_composite(rope_layer)
 frame.alpha_composite(ol)
 frame.alpha_composite(obj)
 

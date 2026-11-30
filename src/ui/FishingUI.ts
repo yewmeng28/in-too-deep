@@ -136,6 +136,8 @@ export class FishingUI {
         </div>
       </div>
 
+      <div class="hlabels hidden" data-id="hlabels"></div>
+
       <div class="harbour-bar hidden" data-id="harbourBar">
         <div class="hold" data-id="hold"></div>
         <div class="row tight">
@@ -468,6 +470,19 @@ export class FishingUI {
     });
   }
 
+  private harbourLabelsOn = false;
+
+  /** Signs over the harbour buildings: real page text (crisp at any zoom), sized with the camera zoom, ignoring taps. */
+  setHarbourLabels(items: { x: number; y: number; icon: string; name: string; sub: string }[], zoom: number): void {
+    const box = $(this.el, 'hlabels');
+    box.style.setProperty('--hz', String(zoom));
+    box.innerHTML = items.map((l) => `<div class="hlabel" style="left:${Math.round(l.x)}px;top:${Math.round(l.y)}px"><b>${l.icon} ${l.name}</b><span>${l.sub}</span></div>`).join('');
+  }
+
+  private refreshLabels(): void {
+    $(this.el, 'hlabels').classList.toggle('hidden', !this.harbourLabelsOn);
+  }
+
   onReady(): void {
     $(this.el, 'start').classList.remove('hidden');
     const p = this.app.progress;
@@ -476,6 +491,8 @@ export class FishingUI {
   }
 
   onStarted(): void {
+    this.harbourLabelsOn = this.app.mode === 'harbour';
+    this.refreshLabels();
     this.modal = 0;
     this.show('start', false);
     this.modal = 0;
@@ -656,6 +673,8 @@ export class FishingUI {
   }
 
   onEnterHarbour(): void {
+    this.harbourLabelsOn = this.app.started;
+    this.refreshLabels();
     this.hideFishingChrome();
     for (const id of ['btnHarbour', 'btnPause', 'locChip']) $(this.el, id).classList.add('hidden');
     for (const id of ['coinChip', 'gearChip', 'rpChip']) $(this.el, id).classList.remove('hidden');
@@ -667,6 +686,8 @@ export class FishingUI {
   }
 
   onEnterFishing(loc: LocationDef): void {
+    this.harbourLabelsOn = false;
+    this.refreshLabels();
     $(this.el, 'harbourBar').classList.add('hidden');
     for (const id of ['coinChip', 'gearChip', 'rpChip']) $(this.el, id).classList.add('hidden');
     if (this.app.progress.holdFull) this.toast('Your fish hold is full – sell at the Fish Market, or new catches will be let go.', 4200);

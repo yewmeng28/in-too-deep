@@ -3,7 +3,7 @@ import { readDevFlags } from '../src/config';
 
 describe('readDevFlags', () => {
   it('parses every flag when cheats are allowed (dev server / CI smoke build)', () => {
-    expect(readDevFlags('?fast=1&debug=1&seed=7&unlockall=1&coins=5000', true)).toEqual({ fast: true, debug: true, seed: 7, unlockAll: true, coins: 5000 });
+    expect(readDevFlags('?fast=1&debug=1&seed=7&unlockall=1&coins=5000', true)).toEqual({ fast: true, debug: true, quiet: false, seed: 7, unlockAll: true, coins: 5000 });
   });
 
   it('ignores the progression cheats in a deployed build, but keeps the harmless testing flags', () => {
@@ -14,7 +14,7 @@ describe('readDevFlags', () => {
   });
 
   it('is all-off with no query string', () => {
-    expect(readDevFlags('', true)).toEqual({ fast: false, debug: false, seed: null, unlockAll: false, coins: 0 });
+    expect(readDevFlags('', true)).toEqual({ fast: false, debug: false, quiet: false, seed: null, unlockAll: false, coins: 0 });
   });
 
   it('rejects junk values for coins and seed', () => {
@@ -49,4 +49,10 @@ describe('fishingView', () => {
     expect(v.centerY).toBe(135); // exactly 16:9: the whole scene is shown, centred
   });
   it('centres when the screen is taller than the scene', () => expect(fishingView(800, 800).centerY).toBe(135));
+});
+
+describe('quiet', () => {
+  it('is its own switch, for hiding the debug HUD', () => {
+    expect(readDevFlags('?debug=1&quiet=1', false)).toMatchObject({ debug: true, quiet: true });
+  });
 });

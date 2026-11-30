@@ -39,6 +39,8 @@ export interface DevFlags {
   fast: boolean;
   /** show the sensor debug HUD and expose window.__fishing */
   debug: boolean;
+  /** with ?debug: keep window.__fishing but hide the debug HUD (used for clean screenshots) */
+  quiet: boolean;
   /** seed for deterministic RNG (testing) */
   seed: number | null;
   /** open every location (testing) */
@@ -58,5 +60,5 @@ export function readDevFlags(search: string = typeof location === 'undefined' ? 
   const q = new URLSearchParams(search);
   const seed = q.get('seed');
   const coins = Number(q.get('coins'));
-  return { fast: q.has('fast'), debug: q.has('debug'), unlockAll: allowCheats && q.has('unlockall'), coins: allowCheats && Number.isFinite(coins) && coins > 0 ? Math.floor(coins) : 0, seed: seed !== null && seed !== '' && !Number.isNaN(Number(seed)) ? Number(seed) : null };
+  return { fast: q.has('fast'), debug: q.has('debug'), quiet: q.has('quiet'), unlockAll: allowCheats && q.has('unlockall'), coins: allowCheats && Number.isFinite(coins) && coins > 0 ? Math.floor(coins) : 0, seed: seed !== null && seed !== '' && !Number.isNaN(Number(seed)) ? Number(seed) : null };
 }

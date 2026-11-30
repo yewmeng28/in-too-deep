@@ -4,7 +4,7 @@
  * touch (pointer) events on the on-screen buttons, and saves screenshots to ./smoke-out/.
  *
  *   VITE_DEV_FLAGS=1 npm run build && npm run preview &   (or npm run dev) - the flag enables ?unlockall, which is off in deployed builds
- *   SMOKE_URL=http://localhost:4173 npm run smoke
+ *   SMOKE_URL=http://localhost:4173 npm run smoke   (the test adds ?debug&quiet itself: window.__fishing without the sensor HUD in the screenshots)
  *
  * Needs `playwright-core` and a local Google Chrome (channel: 'chrome') – no browser download.
  */
@@ -54,7 +54,7 @@ try {
   // ---- phase 0: progression WITHOUT the unlockall cheat - locks, selling, buying a rod, the unlock that follows ----
   await page.goto(BASE + '/');
   await page.evaluate(() => localStorage.clear());
-  await page.goto(`${BASE}/?fast=1&debug=1&seed=7&coins=250`); // 250 coins = exactly the Fiberglass Rod
+  await page.goto(`${BASE}/?fast=1&debug=1&quiet=1&seed=7&coins=250`); // 250 coins = exactly the Fiberglass Rod
   await startGame();
   await page.tap('[data-id="sail"]');
   await page.waitForSelector('.dest-card', { state: 'visible' });
@@ -109,7 +109,7 @@ try {
 
   // ---- main playthrough, with every location open ----
   await page.evaluate(() => localStorage.clear());
-  await page.goto(`${BASE}/?fast=1&debug=1&seed=7&unlockall=1`); // unlockall: the rest of the test visits every location
+  await page.goto(`${BASE}/?fast=1&debug=1&quiet=1&seed=7&unlockall=1`); // unlockall: the rest of the test visits every location
   await page.waitForSelector('[data-id="startTouch"]');
   await page.waitForTimeout(800);
   await shot('01-start');

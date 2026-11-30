@@ -420,7 +420,7 @@ export class FishingUI {
     this.el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     this.portraitMq.addEventListener?.('change', () => this.app.touch.releaseAll());
 
-    if (this.app.flags.debug) $(this.el, 'debug').classList.remove('hidden');
+    if (this.app.flags.debug && !this.app.flags.quiet) $(this.el, 'debug').classList.remove('hidden');
   }
 
   // ------------------------------------------------------------------ menus
@@ -605,7 +605,7 @@ export class FishingUI {
     }
 
     // debug HUD
-    if (this.app.flags.debug) {
+    if (this.app.flags.debug && !this.app.flags.quiet) {
       const d = this.app.motion.processor.debug();
       const m = this.app.motion.peek();
       $(this.el, 'debug').textContent =

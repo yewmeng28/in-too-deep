@@ -1,3 +1,5 @@
+> **Historical (Phase 1).** This describes the earlier externally-generated-art plan. The shipped art is procedurally drawn by the scripts in `tools/` (see README, "Regenerating the art").
+
 # Harbour Asset Manifest
 
 Status legend: ✅ present · ⏳ needs external generation (prompt in `HARBOUR_PROMPTS.md`).

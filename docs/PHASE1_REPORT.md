@@ -1,3 +1,5 @@
+> **Historical (Phase 1).** This describes the earlier externally-generated-art plan. The shipped art is procedurally drawn by the scripts in `tools/` (see README, "Regenerating the art").
+
 # Phase 1 Report – Harbour Art (In Too Deep)
 
 ## Status

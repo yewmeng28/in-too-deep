@@ -1,3 +1,5 @@
+> **Historical (Phase 1).** This describes the earlier externally-generated-art plan. The shipped art is procedurally drawn by the scripts in `tools/` (see README, "Regenerating the art").
+
 # Harbour – External Image-Generation Prompts
 
 Use with an image generator that supports **reference images** (attach `public/assets/references/harbor_v2.png` and `harbor_v1.png` every time) and, for objects, **transparent-background output** (or generate on flat magenta `#FF00FF` and key out). Save raw outputs to `public/assets/harbour/_originals/` before any processing.

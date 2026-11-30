@@ -187,17 +187,17 @@ whichever they reach first.
 | Stillwater Lake | – (always open) | Beginner Rod (1) |
 | Driftwood Bay | 8 | Fiberglass Rod (2) |
 | Mistveil Marsh | 25 | Carbon Rod (3) |
-| Frostbite Fjord, Jade Lantern Lagoon | 45 | Carbon Rod (3) |
-| The Trench | 80 | Deep-Sea Rod (4) |
-| Cinder Caldera | 120 | Deep-Sea Rod (4) |
-| Sunken Atlantis | 200 | Atlantean Rod (5) |
+| Frostbite Fjord, Jade Lantern Lagoon | 45 | Titanium Rod (4) |
+| The Trench | 80 | Deep-Sea Rod (5) |
+| Cinder Caldera | 120 | Obsidian Rod (6) |
+| Sunken Atlantis | 200 | Atlantean Rod (7) |
 
 To make "upgrading your gear" possible there is now a small economy (this was out of scope before; it is the minimum the unlock rule needs):
 
 * **Fish Market** (harbour → tap the market stall): your catch sits in a *fish hold*; sell it all for coins. Value = tier base (10 / 30 / 80 / 200 / 500) × weight-for-its-species × rarity
   (uncommon ×1.25, rare ×1.7, **aberrant ×3**).
-* **Gear Shop** (harbour → tap the gear shop): buy the next rod – 150, 450, 1 200, 3 000 coins. Each rod **changes the fight**: it reels the fish in faster (+12 % … +50 %) and strains the line less
-  (−8 % … −32 % tension), and the shop shows which locations each level opens.
+* **Gear Shop** (harbour → tap the gear shop): buy the next rod – 250, 900, 1 750, 8 500, 15 000, 37 000 coins (7 rods in all). Each rod **changes the fight**: it reels the fish in faster (+10 % … +60 %) and strains the line less
+  (−7 % … −38 % tension), and the shop shows which locations each level opens.
 * **Destination picker** shows locked locations greyed out with a 🔒 and exactly what is missing ("Catch 25 fish (12/25) **or** own the Carbon Rod").
   Sailing to a locked place is refused with a toast, and the app announces "🔓 New location unlocked" after a catch or a purchase that opens one.
 * Progress (coins, rod level, total catches, the hold) is saved in `localStorage` (`itd.progress.v1`, `src/core/progression.ts`) alongside the aberration log.

@@ -1,3 +1,4 @@
+import { MAX_TANK, TANKS, tankCheck, tankOf, type TankCheck, type TankLevel } from './aquarium';
 import { clampLevel, nextCost, perksFor, techniqueById, TECHNIQUES, type Perks, type TechniqueId, type TechniqueLevels } from './research';
 import { SPECIES } from './fishData';
 import type { CatchResult } from './fishingTypes';
@@ -110,6 +111,8 @@ export function sellValue(c: Pick<CatchResult, 'tier' | 'weightKg' | 'rarity' | 
 
 // ------------------------------------------------------------------ progress (persisted)
 export interface HoldItem {
+  /** unique, so a fish can be picked out of the hold or the aquarium (older saves get one on load) */
+  id: string;
   name: string;
   weightKg: number;
   value: number;
@@ -126,6 +129,29 @@ interface ProgressData {
   hold: HoldItem[];
   researchPoints: number;
   techniques: TechniqueLevels;
+  tankLevel: number;
+  /** fish kept in the aquarium instead of being sold */
+  tank: HoldItem[];
+}
+
+let idCounter = 0;
+/** a short unique id for a fish (random + a counter, so two in the same millisecond differ) */
+const newFishId = (): string => `${Math.random().toString(36).slice(2, 8)}${(idCounter++).toString(36)}`;
+
+/** Validate a stored fish: keep only well-formed ones, give any without an id one. */
+function parseFish(list: unknown, limit: number): HoldItem[] {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: HoldItem[] = [];
+  for (const h of list as Partial<HoldItem>[]) {
+    if (!h || typeof h.value !== 'number' || typeof h.spriteKey !== 'string') continue;
+    let id = typeof h.id === 'string' && h.id && !seen.has(h.id) ? h.id : newFishId();
+    while (seen.has(id)) id = newFishId();
+    seen.add(id);
+    out.push({ id, name: String(h.name ?? '?'), weightKg: Number(h.weightKg) || 0, value: Math.max(0, Math.floor(h.value)), aberrant: !!h.aberrant, spriteKey: h.spriteKey });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 /** What recordCatch did with a landed fish. */
@@ -149,7 +175,7 @@ export interface UnlockStatus {
 }
 
 export class Progress {
-  private data: ProgressData = { coins: 0, gearLevel: 1, boatLevel: 1, holdLevel: 1, totalCaught: 0, hold: [], researchPoints: 0, techniques: {} };
+  private data: ProgressData = { coins: 0, gearLevel: 1, boatLevel: 1, holdLevel: 1, totalCaught: 0, hold: [], researchPoints: 0, techniques: {}, tankLevel: 1, tank: [] };
   /** dev switch (?unlockall): everything is open */
   unlockAll = false;
 
@@ -165,9 +191,11 @@ export class Progress {
           holdLevel: Math.min(MAX_HOLD_LEVEL, Math.max(1, Math.floor(Number(d.holdLevel) || 1))),
           totalCaught: Math.max(0, Math.floor(Number(d.totalCaught) || 0)),
           // never trim a hold the player already has (an old save may hold more than today's capacity)
-          hold: Array.isArray(d.hold) ? d.hold.filter((h) => h && typeof h.value === 'number').slice(0, MAX_HOLD) : [],
+          hold: parseFish(d.hold, MAX_HOLD),
           researchPoints: Math.max(0, Math.floor(Number(d.researchPoints) || 0)),
           techniques: {},
+          tankLevel: Math.min(MAX_TANK, Math.max(1, Math.floor(Number(d.tankLevel) || 1))),
+          tank: parseFish(d.tank, 200),
         };
         for (const t of TECHNIQUES) {
           const lv = clampLevel(t, (d.techniques as TechniqueLevels | undefined)?.[t.id]);
@@ -215,6 +243,22 @@ export class Progress {
   get holdFull(): boolean {
     return this.data.hold.length >= this.holdCapacity;
   }
+  get tankLevel(): number {
+    return this.data.tankLevel;
+  }
+  get tankSpec(): TankLevel {
+    return tankOf(this.data.tankLevel);
+  }
+  get nextTank(): TankLevel | null {
+    return this.data.tankLevel >= MAX_TANK ? null : tankOf(this.data.tankLevel + 1);
+  }
+  get tank(): readonly HoldItem[] {
+    return this.data.tank;
+  }
+  /** the coins the fish in the tank would have sold for (what you are choosing to keep) */
+  get tankValue(): number {
+    return this.data.tank.reduce((a, h) => a + h.value, 0);
+  }
   get researchPoints(): number {
     return this.data.researchPoints;
   }
@@ -248,7 +292,7 @@ export class Progress {
    */
   recordCatch(c: CatchResult): CatchRecord {
     const value = Math.max(1, Math.round(sellValue(c) * this.perks.sellValue));
-    const item: HoldItem = { name: c.speciesName, weightKg: c.weightKg, value, aberrant: !!c.aberration, spriteKey: c.spriteKey };
+    const item: HoldItem = { id: newFishId(), name: c.speciesName, weightKg: c.weightKg, value, aberrant: !!c.aberration, spriteKey: c.spriteKey };
     this.data.totalCaught++;
     const kept = !this.holdFull;
     if (kept) this.data.hold.push(item);
@@ -306,6 +350,51 @@ export class Progress {
     this.data.holdLevel = n.level;
     this.save();
     return true;
+  }
+
+  canBuyTank(): boolean {
+    const n = this.nextTank;
+    return !!n && this.data.coins >= n.cost;
+  }
+
+  buyNextTank(): boolean {
+    const n = this.nextTank;
+    if (!n || this.data.coins < n.cost) return false;
+    this.data.coins -= n.cost;
+    this.data.tankLevel = n.level;
+    this.save();
+    return true;
+  }
+
+  /** Could this fish go into the tank right now? */
+  tankAccepts(item: Pick<HoldItem, 'spriteKey'>): TankCheck {
+    return tankCheck(this.tankSpec, item.spriteKey, this.data.tank.length);
+  }
+
+  /**
+   * Keep a fish in the aquarium instead of selling it. It is taken out of the hold; for a fresh catch that did not fit in a full hold,
+   * pass the catch as `extra` and it goes straight in.
+   */
+  keepInTank(id: string, extra?: HoldItem): TankCheck {
+    const idx = this.data.hold.findIndex((h) => h.id === id);
+    const item = idx >= 0 ? this.data.hold[idx] : extra && extra.id === id ? extra : undefined;
+    if (!item) return { ok: false, reason: 'That fish is not in your hold.' };
+    const check = this.tankAccepts(item);
+    if (!check.ok) return check;
+    if (idx >= 0) this.data.hold.splice(idx, 1);
+    this.data.tank.push({ id: item.id, name: item.name, weightKg: item.weightKg, value: item.value, aberrant: item.aberrant, spriteKey: item.spriteKey });
+    this.save();
+    return { ok: true };
+  }
+
+  /** Move a fish from the tank back into the hold (so it can be sold). Needs room in the hold. */
+  returnToHold(id: string): TankCheck {
+    const idx = this.data.tank.findIndex((h) => h.id === id);
+    if (idx < 0) return { ok: false, reason: 'That fish is not in the tank.' };
+    if (this.holdFull) return { ok: false, reason: 'Your fish hold is full – sell something first.' };
+    this.data.hold.push(this.data.tank.splice(idx, 1)[0]);
+    this.save();
+    return { ok: true };
   }
 
   /** Add research points (earned by landing fish). */

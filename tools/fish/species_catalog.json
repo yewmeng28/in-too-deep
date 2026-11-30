@@ -1,0 +1,929 @@
+[
+ {
+  "id": "tilapia",
+  "name": "Tilapia",
+  "tier": 1,
+  "locations": [
+   "Stillwater Lake"
+  ],
+  "aberrations": [
+   {
+    "key": "tilapia-crystalback",
+    "name": "Crystalback Tilapia",
+    "trait": "Crystal shards for a spine; tugs sharply but tires quickly."
+   },
+   {
+    "key": "tilapia-fishbowl",
+    "name": "Fishbowl Tilapia",
+    "trait": "Wears a goldfish bowl for a helmet. Sloshes, panics and tugs hard."
+   }
+  ]
+ },
+ {
+  "id": "perch",
+  "name": "Perch",
+  "tier": 1,
+  "locations": [
+   "Stillwater Lake",
+   "Mistveil Marsh"
+  ],
+  "aberrations": [
+   {
+    "key": "perch-manyeyed",
+    "name": "Many-Eyed Perch",
+    "trait": "It sees you coming — bursts with almost no warning."
+   },
+   {
+    "key": "perch-thornback",
+    "name": "Thornback Perch",
+    "trait": "Spiny armour: strong and hard to reel."
+   },
+   {
+    "key": "perch-drowned",
+    "name": "Drowned Perch",
+    "trait": "Bloated and stubborn; refuses to come in."
+   },
+   {
+    "key": "perch-bottled",
+    "name": "Bottled Perch",
+    "trait": "Corked in a glass bottle. Brittle, but the bottle makes every thrash unpredictable."
+   }
+  ]
+ },
+ {
+  "id": "sardine",
+  "name": "Sardine",
+  "tier": 1,
+  "locations": [
+   "Driftwood Bay"
+  ],
+  "aberrations": [
+   {
+    "key": "sardine-hollow",
+    "name": "Hollow Sardine",
+    "trait": "Brittle and hollow — tires fast but yanks hard."
+   },
+   {
+    "key": "sardine-lanternjaw",
+    "name": "Lanternjaw Sardine",
+    "trait": "Its lantern eye hypnotises — it runs in sudden sprints."
+   },
+   {
+    "key": "sardine-gilded",
+    "name": "Gilded Sardine",
+    "trait": "A golden hide that never seems to tire."
+   },
+   {
+    "key": "sardine-canned",
+    "name": "Canned Sardine",
+    "trait": "Packed in oil and still swimming. The tin hide shrugs off the strain."
+   },
+   {
+    "key": "sardine-shoal",
+    "name": "Shoal Sardine",
+    "trait": "Not one fish but hundreds. It scatters and regroups, never pulling the same way twice."
+   }
+  ]
+ },
+ {
+  "id": "koi",
+  "name": "Koi",
+  "tier": 2,
+  "locations": [
+   "Jade Lantern Lagoon"
+  ],
+  "aberrations": [
+   {
+    "key": "koi-fleshbloom",
+    "name": "Fleshbloom Koi",
+    "trait": "Petals of living flesh; thick and heavy."
+   },
+   {
+    "key": "koi-ember",
+    "name": "Ember Koi",
+    "trait": "Cracked and glowing. Hot-tempered."
+   },
+   {
+    "key": "koi-origami",
+    "name": "Origami Koi",
+    "trait": "Folded from paper. Light as air, with a paper-cut tug."
+   }
+  ]
+ },
+ {
+  "id": "mackerel",
+  "name": "Mackerel",
+  "tier": 2,
+  "locations": [
+   "Driftwood Bay"
+  ],
+  "aberrations": [
+   {
+    "key": "mackerel-twintail",
+    "name": "Twin-Tail Mackerel",
+    "trait": "Two tails, two bursts: it runs, rests, and runs again."
+   },
+   {
+    "key": "mackerel-voidstripe",
+    "name": "Voidstripe Mackerel",
+    "trait": "Its stripes drink the light. Erratic and strong."
+   },
+   {
+    "key": "mackerel-glitch",
+    "name": "Glitch Mackerel",
+    "trait": "A corrupted render: it stutters, skips and lurches without warning."
+   }
+  ]
+ },
+ {
+  "id": "flounder",
+  "name": "Flounder",
+  "tier": 2,
+  "locations": [
+   "Driftwood Bay"
+  ],
+  "aberrations": [
+   {
+    "key": "flounder-argus",
+    "name": "Argus Flounder",
+    "trait": "A hundred eyes: it senses every tug before you make it."
+   },
+   {
+    "key": "flounder-rug",
+    "name": "Rug Flounder",
+    "trait": "A threadbare carpet flapping along the bottom. Sprawling and heavy to lift."
+   }
+  ]
+ },
+ {
+  "id": "pufferfish",
+  "name": "Pufferfish",
+  "tier": 2,
+  "locations": [
+   "Driftwood Bay",
+   "Jade Lantern Lagoon",
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "pufferfish-maw",
+    "name": "Maw Puffer",
+    "trait": "Mostly mouth. Pulls like a barge."
+   },
+   {
+    "key": "pufferfish-toxic",
+    "name": "Toxic Puffer",
+    "trait": "Neon and venomous; twitchy darts."
+   },
+   {
+    "key": "pufferfish-lantern",
+    "name": "Lantern Puffer",
+    "trait": "Glows from within. Fragile, but bursts hard."
+   },
+   {
+    "key": "pufferfish-balloon",
+    "name": "Balloon Puffer",
+    "trait": "Tied to a string and ever-inflating. It drifts and bobs erratically."
+   }
+  ]
+ },
+ {
+  "id": "hermit-crab",
+  "name": "Hermit Crab",
+  "tier": 2,
+  "locations": [
+   "Mistveil Marsh"
+  ],
+  "aberrations": [
+   {
+    "key": "hermit-crab-hollow",
+    "name": "Hollow Crab",
+    "trait": "Wears a skull for a shell and pinches hard."
+   },
+   {
+    "key": "hermit-crab-boot",
+    "name": "Boot Crab",
+    "trait": "Lives in a rubber boot. Stomps sideways with a hard pinch."
+   }
+  ]
+ },
+ {
+  "id": "seahorse",
+  "name": "Seahorse",
+  "tier": 2,
+  "locations": [
+   "Driftwood Bay",
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "seahorse-thorn",
+    "name": "Thorn Horse",
+    "trait": "A thorny little devil with a vicious tug."
+   },
+   {
+    "key": "seahorse-coral",
+    "name": "Coralhorse",
+    "trait": "Coral armour makes it surprisingly stubborn."
+   },
+   {
+    "key": "seahorse-knight",
+    "name": "Knight Seahorse",
+    "trait": "A marble chess knight. It only ever moves in L-shapes."
+   }
+  ]
+ },
+ {
+  "id": "catfish",
+  "name": "Catfish",
+  "tier": 3,
+  "locations": [
+   "Stillwater Lake",
+   "Mistveil Marsh"
+  ],
+  "aberrations": [
+   {
+    "key": "catfish-wraith",
+    "name": "Whisker Wraith",
+    "trait": "Pale and slippery — it never pulls the same way twice."
+   },
+   {
+    "key": "catfish-bloodmoon",
+    "name": "Bloodmoon Catfish",
+    "trait": "Heavy, furious and fast to anger."
+   },
+   {
+    "key": "catfish-mudhide",
+    "name": "Mudhide Catfish",
+    "trait": "Armoured in mud and moss. Exhausting to wear down."
+   },
+   {
+    "key": "catfish-tabby",
+    "name": "Tabby Catfish",
+    "trait": "Purrs. Scratches. Then gets the zoomies: short, mad sprints."
+   }
+  ]
+ },
+ {
+  "id": "eel",
+  "name": "Eel",
+  "tier": 3,
+  "locations": [
+   "Mistveil Marsh",
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "eel-twoheaded",
+    "name": "Two-Headed Eel",
+    "trait": "Pulls from two directions at once."
+   },
+   {
+    "key": "eel-stormcoil",
+    "name": "Stormcoil Eel",
+    "trait": "Crackling surges of power."
+   },
+   {
+    "key": "eel-bone",
+    "name": "Boneworm Eel",
+    "trait": "Little but bone; hard to tire out."
+   },
+   {
+    "key": "eel-ouroboros",
+    "name": "Ouroboros Eel",
+    "trait": "Bites its own tail, forever. Pulls in endless circles."
+   }
+  ]
+ },
+ {
+  "id": "sea-turtle",
+  "name": "Sea Turtle",
+  "tier": 3,
+  "locations": [
+   "Driftwood Bay",
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "sea-turtle-barnacle",
+    "name": "Barnacle Elder",
+    "trait": "Centuries old and encrusted. Immovable."
+   },
+   {
+    "key": "sea-turtle-island",
+    "name": "Island Turtle",
+    "trait": "Carries a whole island: a palm, a hut, and centuries of patience."
+   }
+  ]
+ },
+ {
+  "id": "anglerfish",
+  "name": "Anglerfish",
+  "tier": 3,
+  "locations": [
+   "The Trench"
+  ],
+  "aberrations": [
+   {
+    "key": "anglerfish-lantern",
+    "name": "Lantern Mother",
+    "trait": "Heavy with parasites; slow to tire."
+   },
+   {
+    "key": "anglerfish-grinmaw",
+    "name": "Grinmaw Angler",
+    "trait": "A second ring of teeth and a hungry pull."
+   },
+   {
+    "key": "anglerfish-mirror",
+    "name": "Mirror Angler",
+    "trait": "A chrome shard of a fish. Unpredictable."
+   },
+   {
+    "key": "anglerfish-lamppost",
+    "name": "Lamppost Angler",
+    "trait": "Its lure is a streetlamp. Strikes come with a sudden flare of light."
+   }
+  ]
+ },
+ {
+  "id": "jellyfish",
+  "name": "Jellyfish",
+  "tier": 3,
+  "locations": [
+   "Frostbite Fjord",
+   "The Trench",
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "jellyfish-skulljelly",
+    "name": "Skull Jelly",
+    "trait": "A drowned skull drifts inside. Fragile, vicious."
+   },
+   {
+    "key": "jellyfish-umbrella",
+    "name": "Umbrella Jelly",
+    "trait": "It snaps open and bolts with no warning, then folds shut again."
+   }
+  ]
+ },
+ {
+  "id": "swordfish",
+  "name": "Swordfish",
+  "tier": 4,
+  "locations": [
+   "Driftwood Bay"
+  ],
+  "aberrations": [
+   {
+    "key": "swordfish-impaler",
+    "name": "Impaler Swordfish",
+    "trait": "A saw for a bill and no manners at all."
+   },
+   {
+    "key": "swordfish-cutlass",
+    "name": "Cutlass Swordfish",
+    "trait": "A pirate's cutlass for a bill, hilt and all."
+   }
+  ]
+ },
+ {
+  "id": "octopus",
+  "name": "Octopus",
+  "tier": 4,
+  "locations": [
+   "Frostbite Fjord",
+   "The Trench",
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "octopus-eyestalk",
+    "name": "Eyestalk Octopus",
+    "trait": "Every arm ends in an eye. It watches your every move."
+   },
+   {
+    "key": "octopus-voidbloom",
+    "name": "Voidbloom Octopus",
+    "trait": "Ink-dark with magenta suckers; crushingly strong."
+   },
+   {
+    "key": "octopus-teapot",
+    "name": "Teapot Octopus",
+    "trait": "Lives in a teapot and boils over when angry."
+   }
+  ]
+ },
+ {
+  "id": "stingray",
+  "name": "Stingray",
+  "tier": 4,
+  "locations": [
+   "The Trench"
+  ],
+  "aberrations": [
+   {
+    "key": "stingray-reaper",
+    "name": "Reaper Ray",
+    "trait": "A skull on its back and a temper to match."
+   },
+   {
+    "key": "stingray-starfield",
+    "name": "Starfield Ray",
+    "trait": "A drifting night sky; darts without warning."
+   },
+   {
+    "key": "stingray-kite",
+    "name": "Kite Ray",
+    "trait": "Rides the current like a kite on a string, and surges when the wind catches it."
+   }
+  ]
+ },
+ {
+  "id": "hammerhead",
+  "name": "Hammerhead Shark",
+  "tier": 5,
+  "locations": [
+   "The Trench"
+  ],
+  "aberrations": [
+   {
+    "key": "hammerhead-crown",
+    "name": "Crown Hammerhead",
+    "trait": "A hundred eyes on a crowned head."
+   },
+   {
+    "key": "hammerhead-clawhammer",
+    "name": "Claw-Hammer Shark",
+    "trait": "Its head is a carpenter's hammer. It drives your line into the deck."
+   }
+  ]
+ },
+ {
+  "id": "great-white",
+  "name": "Great White Shark",
+  "tier": 5,
+  "locations": [
+   "The Trench"
+  ],
+  "aberrations": [
+   {
+    "key": "great-white-maw",
+    "name": "Maw Shark",
+    "trait": "All jaw. Immense and relentless."
+   },
+   {
+    "key": "great-white-ghost",
+    "name": "Ghost White",
+    "trait": "Barely there — it strikes before you can read it."
+   },
+   {
+    "key": "great-white-submarine",
+    "name": "Submarine Shark",
+    "trait": "Riveted steel hull and a periscope. Practically unsinkable."
+   }
+  ]
+ },
+ {
+  "id": "arctic-char",
+  "name": "Arctic Char",
+  "tier": 3,
+  "locations": [
+   "Frostbite Fjord"
+  ],
+  "aberrations": [
+   {
+    "key": "arctic-char-frozen",
+    "name": "Frozen Char",
+    "trait": "Frozen mid-swim in a block of ice. Slow to wake, then explosive."
+   },
+   {
+    "key": "arctic-char-aurora",
+    "name": "Aurora Char",
+    "trait": "Its body is living aurora, flickering from place to place."
+   }
+  ]
+ },
+ {
+  "id": "cod",
+  "name": "Cod",
+  "tier": 3,
+  "locations": [
+   "Frostbite Fjord"
+  ],
+  "aberrations": [
+   {
+    "key": "cod-bellyful",
+    "name": "Bellyful Cod",
+    "trait": "Full of everything it ever swallowed. Heavy, and it never seems to tire."
+   },
+   {
+    "key": "cod-salt",
+    "name": "Salt Cod",
+    "trait": "Salted and stiff as a board. Brittle, but it yanks like a rope."
+   }
+  ]
+ },
+ {
+  "id": "icefish",
+  "name": "Icefish",
+  "tier": 3,
+  "locations": [
+   "Frostbite Fjord"
+  ],
+  "aberrations": [
+   {
+    "key": "icefish-shatter",
+    "name": "Shattered Icefish",
+    "trait": "Brittle glass that breaks into darting shards."
+   },
+   {
+    "key": "icefish-snowglobe",
+    "name": "Snowglobe Icefish",
+    "trait": "A tiny blizzard in a globe: the weather turns on you without warning."
+   }
+  ]
+ },
+ {
+  "id": "wolffish",
+  "name": "Wolffish",
+  "tier": 4,
+  "locations": [
+   "Frostbite Fjord"
+  ],
+  "aberrations": [
+   {
+    "key": "wolffish-wolfhead",
+    "name": "Wolf-Head Wolffish",
+    "trait": "Half wolf. It circles, then lunges."
+   },
+   {
+    "key": "wolffish-frostjaw",
+    "name": "Frostjaw Wolffish",
+    "trait": "Jaws of ice that clamp down and do not let go."
+   }
+  ]
+ },
+ {
+  "id": "narwhal",
+  "name": "Narwhal",
+  "tier": 5,
+  "locations": [
+   "Frostbite Fjord"
+  ],
+  "aberrations": [
+   {
+    "key": "narwhal-candycane",
+    "name": "Candy-Cane Narwhal",
+    "trait": "The tusk is a candy cane: sweet, brittle, and surprisingly sharp."
+   },
+   {
+    "key": "narwhal-tuskhydra",
+    "name": "Tusk-Hydra Narwhal",
+    "trait": "Five tusks, five directions of pull."
+   }
+  ]
+ },
+ {
+  "id": "greenland-shark",
+  "name": "Greenland Shark",
+  "tier": 5,
+  "locations": [
+   "Frostbite Fjord"
+  ],
+  "aberrations": [
+   {
+    "key": "greenland-shark-berg",
+    "name": "Berg Shark",
+    "trait": "An iceberg for a fin, and a penguin passenger. Immovable."
+   },
+   {
+    "key": "greenland-shark-leviathan",
+    "name": "Barnacle Leviathan",
+    "trait": "Ancient, encrusted and endlessly patient."
+   }
+  ]
+ },
+ {
+  "id": "goldfish",
+  "name": "Goldfish",
+  "tier": 2,
+  "locations": [
+   "Jade Lantern Lagoon"
+  ],
+  "aberrations": [
+   {
+    "key": "goldfish-coin",
+    "name": "Coin Goldfish",
+    "trait": "Scales of gold coins; thrashing makes a lucky jingle."
+   },
+   {
+    "key": "goldfish-bubbleeye",
+    "name": "Bubble-Eye Goldfish",
+    "trait": "Great bubbles under its eyes: squeeze one and it bolts."
+   }
+  ]
+ },
+ {
+  "id": "carp",
+  "name": "Carp",
+  "tier": 3,
+  "locations": [
+   "Stillwater Lake",
+   "Jade Lantern Lagoon"
+  ],
+  "aberrations": [
+   {
+    "key": "carp-koinobori",
+    "name": "Koinobori Carp",
+    "trait": "A windsock streamer that fills with the current and billows against the line."
+   },
+   {
+    "key": "carp-woodblock",
+    "name": "Woodblock Carp",
+    "trait": "Printed in indigo with crashing waves: it surges in long swells."
+   }
+  ]
+ },
+ {
+  "id": "arowana",
+  "name": "Arowana",
+  "tier": 4,
+  "locations": [
+   "Jade Lantern Lagoon"
+  ],
+  "aberrations": [
+   {
+    "key": "arowana-jade",
+    "name": "Jade Arowana",
+    "trait": "Carved jade, unbreakable and unbending."
+   },
+   {
+    "key": "arowana-phoenix",
+    "name": "Phoenix Arowana",
+    "trait": "Feathers of flame: it rises again after every run."
+   }
+  ]
+ },
+ {
+  "id": "dragon-carp",
+  "name": "Dragon Carp",
+  "tier": 5,
+  "locations": [
+   "Jade Lantern Lagoon"
+  ],
+  "aberrations": [
+   {
+    "key": "dragon-carp-thunder",
+    "name": "Thunder Dragon Carp",
+    "trait": "It brings its own thunderstorm. The line crackles."
+   },
+   {
+    "key": "dragon-carp-parade",
+    "name": "Parade Dragon",
+    "trait": "A festival dragon: slow, ornate, and carried by many hands."
+   }
+  ]
+ },
+ {
+  "id": "cinder-crab",
+  "name": "Cinder Crab",
+  "tier": 4,
+  "locations": [
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "cinder-crab-forge",
+    "name": "Forge Crab",
+    "trait": "It hammers its anvil shell: every blow a spark."
+   },
+   {
+    "key": "cinder-crab-ashen",
+    "name": "Ashen Crab",
+    "trait": "Petrified in ash; crumbles under strain but never stops."
+   }
+  ]
+ },
+ {
+  "id": "fire-eel",
+  "name": "Fire Eel",
+  "tier": 4,
+  "locations": [
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "fire-eel-fuse",
+    "name": "Fuse Eel",
+    "trait": "A stick of dynamite with a lit fuse. Handle with care."
+   },
+   {
+    "key": "fire-eel-candle",
+    "name": "Candle Eel",
+    "trait": "Burns slow and steady, dripping wax."
+   }
+  ]
+ },
+ {
+  "id": "lava-salamander",
+  "name": "Lava Salamander",
+  "tier": 4,
+  "locations": [
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "lava-salamander-lavalamp",
+    "name": "Lava-Lamp Salamander",
+    "trait": "A glowing, wobbling blob that drifts, then rockets upward."
+   },
+   {
+    "key": "lava-salamander-charcoal",
+    "name": "Charcoal Salamander",
+    "trait": "A smouldering lump that flares when stirred."
+   }
+  ]
+ },
+ {
+  "id": "pyre-puffer",
+  "name": "Pyre Puffer",
+  "tier": 4,
+  "locations": [
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "pyre-puffer-firework",
+    "name": "Firework Puffer",
+    "trait": "It bursts in every direction at once."
+   },
+   {
+    "key": "pyre-puffer-marshmallow",
+    "name": "Marshmallow Puffer",
+    "trait": "Toasted golden and impossible to pull off the stick."
+   }
+  ]
+ },
+ {
+  "id": "obsidian-ray",
+  "name": "Obsidian Ray",
+  "tier": 5,
+  "locations": [
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "obsidian-ray-arrowhead",
+    "name": "Arrowhead Ray",
+    "trait": "A knapped flint arrowhead on a shaft, razor-edged."
+   },
+   {
+    "key": "obsidian-ray-shadow",
+    "name": "Shadow Ray",
+    "trait": "A hole in the water the shape of a ray."
+   }
+  ]
+ },
+ {
+  "id": "magma-serpent",
+  "name": "Magma Serpent",
+  "tier": 5,
+  "locations": [
+   "Cinder Caldera"
+  ],
+  "aberrations": [
+   {
+    "key": "magma-serpent-chain",
+    "name": "Chain Serpent",
+    "trait": "Links of glowing iron; you can hear it rattle."
+   },
+   {
+    "key": "magma-serpent-basalt",
+    "name": "Basalt Serpent",
+    "trait": "A column of stone and magma that cracks and re-forms."
+   }
+  ]
+ },
+ {
+  "id": "royal-angelfish",
+  "name": "Royal Angelfish",
+  "tier": 4,
+  "locations": [
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "royal-angelfish-stainedglass",
+    "name": "Stained-Glass Angelfish",
+    "trait": "Leaded glass that scatters the light, and your reel."
+   },
+   {
+    "key": "royal-angelfish-goldmask",
+    "name": "Gilded-Mask Angelfish",
+    "trait": "A golden funeral mask for a face. It judges you."
+   }
+  ]
+ },
+ {
+  "id": "nautilus",
+  "name": "Nautilus",
+  "tier": 4,
+  "locations": [
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "nautilus-clockwork",
+    "name": "Clockwork Nautilus",
+    "trait": "Wound tight: it runs in slow, precise, heavy bursts."
+   },
+   {
+    "key": "nautilus-galaxy",
+    "name": "Galaxy Nautilus",
+    "trait": "A spiral galaxy in a shell: slow and endless."
+   }
+  ]
+ },
+ {
+  "id": "pearl-clam",
+  "name": "Pearl Clam",
+  "tier": 4,
+  "locations": [
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "pearl-clam-treasure",
+    "name": "Treasure Clam",
+    "trait": "Not a clam. A treasure chest, heavy with greed."
+   },
+   {
+    "key": "pearl-clam-mimic",
+    "name": "Mimic Clam",
+    "trait": "Teeth, a tongue, and an eye where the pearl should be."
+   }
+  ]
+ },
+ {
+  "id": "leafy-sea-dragon",
+  "name": "Leafy Sea Dragon",
+  "tier": 4,
+  "locations": [
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "leafy-sea-dragon-maple",
+    "name": "Maple Dragon",
+    "trait": "Autumn leaves for fins; it scatters in the current."
+   },
+   {
+    "key": "leafy-sea-dragon-ghostkelp",
+    "name": "Ghost-Kelp Dragon",
+    "trait": "The drifting skeleton of a kelp bed. Barely there, then gone."
+   }
+  ]
+ },
+ {
+  "id": "merman",
+  "name": "Merman",
+  "tier": 5,
+  "locations": [
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "merman-statue",
+    "name": "Statue Merman",
+    "trait": "A mossy marble statue that someone forgot to stop moving."
+   },
+   {
+    "key": "merman-drowned",
+    "name": "Drowned King",
+    "trait": "His court still obeys him, even now."
+   }
+  ]
+ },
+ {
+  "id": "mermaid",
+  "name": "Mermaid",
+  "tier": 5,
+  "locations": [
+   "Sunken Atlantis"
+  ],
+  "aberrations": [
+   {
+    "key": "mermaid-siren",
+    "name": "Siren Mermaid",
+    "trait": "A face that calls, and hair that writhes."
+   },
+   {
+    "key": "mermaid-figurehead",
+    "name": "Figurehead Mermaid",
+    "trait": "A carved figurehead pulled from a wreck, still pointing the way."
+   }
+  ]
+ }
+]

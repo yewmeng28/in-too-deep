@@ -217,6 +217,7 @@ export class FishingUI {
       </div>
 
       <div class="overlay title" data-id="start">
+        <div class="title-clouds"></div>
         <div class="title-wrap">
           <img class="title-logo" src="${harbourAsset('title-logo.png')}" alt="In Too Deep" />
           <p class="title-tag">a gyroscope fishing game</p>
@@ -497,7 +498,13 @@ export class FishingUI {
     this.harbourLabelsOn = this.app.mode === 'harbour';
     this.refreshLabels();
     this.modal = 0;
-    this.show('start', false);
+    // not an instant cut: the title lifts away and fades over the harbour, then is removed
+    const title = $(this.el, 'start');
+    title.classList.add('leaving');
+    window.setTimeout(() => {
+      this.show('start', false);
+      title.classList.remove('leaving');
+    }, 850);
     this.modal = 0;
   }
 

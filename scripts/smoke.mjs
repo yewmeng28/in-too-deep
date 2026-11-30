@@ -116,7 +116,7 @@ try {
   await shot('01-start');
   await startGame();
   check(true, 'game starts in the harbour');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1500); // let the title -> harbour transition finish
   await shot('02-harbour');
 
   // the aberration log lists every aberrant sub-species (locked silhouettes until caught)

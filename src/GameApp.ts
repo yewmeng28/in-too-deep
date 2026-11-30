@@ -283,6 +283,7 @@ export class GameApp {
     this.started = true;
     this.paused = false;
     this.ui.onStarted();
+    (this.scene as { playIntro?: () => void } | null)?.playIntro?.();
   }
 
   pause(): void {

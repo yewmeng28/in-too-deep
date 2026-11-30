@@ -16,6 +16,7 @@ const SPOTS: { id: HarbourSpot; x: number; y: number; w: number; h: number }[] =
 ];
 
 /** Signs shown over the buildings (as crisp page text, see FishingUI.setHarbourLabels). x / y are harbour-art pixels (the top-centre of the sign). */
+const INTRO_ZOOM = 1.14;
 const LABELS: { x: number; y: number; icon: string; name: string; sub: string }[] = [
   { x: 39, y: 24, icon: '🐟', name: 'FISH MARKET', sub: 'Sell fish for coins' },
   { x: 97, y: 58, icon: '🎣', name: 'GEAR SHOP', sub: 'Buy better rods' },
@@ -31,6 +32,9 @@ const LABELS: { x: number; y: number; icon: string; name: string; sub: string }[
 export class HarbourScene extends Phaser.Scene {
   private hover!: Phaser.GameObjects.Graphics;
   private hoverSpot: HarbourSpot | null = null;
+  /** extra zoom while the title screen is up; 1 = the normal fit */
+  private intro = 1;
+  private refit: () => void = () => {};
   private cloudsFar!: Phaser.GameObjects.TileSprite;
   private cloudsNear!: Phaser.GameObjects.TileSprite;
   private flashSpot: { id: HarbourSpot; t: number } | null = null;
@@ -51,12 +55,14 @@ export class HarbourScene extends Phaser.Scene {
   create(): void {
     const cam = this.cameras.main;
     cam.setBackgroundColor(HARBOUR_BG);
+    this.intro = this.app.started ? 1 : INTRO_ZOOM; // behind the title screen the harbour waits slightly zoomed in
     const fit = (): void => {
       // full-bleed canvas: the core 320x180 area always fits, and a wider screen reveals the extra art on both sides
-      cam.setZoom(fitZoom(this.scale.width, this.scale.height, HARBOUR_W, HARBOUR_H));
+      cam.setZoom(fitZoom(this.scale.width, this.scale.height, HARBOUR_W, HARBOUR_H) * this.intro);
       cam.centerOn(HARBOUR_W / 2, HARBOUR_H / 2);
-      this.placeLabels(cam.zoom);
+      this.placeLabels(cam.zoom / this.intro);
     };
+    this.refit = fit;
     fit();
     this.scale.on('resize', fit);
     this.events.once('shutdown', () => this.scale.off('resize', fit));
@@ -85,6 +91,24 @@ export class HarbourScene extends Phaser.Scene {
       });
     }
     this.app.attachScene(this);
+  }
+
+  /** Called when the player presses play: ease the camera out to the normal view as the title screen fades away. */
+  playIntro(): void {
+    this.tweens.addCounter({
+      from: this.intro,
+      to: 1,
+      duration: 1100,
+      ease: 'Cubic.easeOut',
+      onUpdate: (t) => {
+        this.intro = t.getValue() ?? 1;
+        this.refit();
+      },
+      onComplete: () => {
+        this.intro = 1;
+        this.refit();
+      },
+    });
   }
 
   /** Project the signs to screen pixels (the camera is centred on the middle of the art) and let the page draw them crisply. */

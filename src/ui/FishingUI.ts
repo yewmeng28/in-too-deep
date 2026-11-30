@@ -5,7 +5,7 @@ import type { MotionStatus } from '../input/MotionController';
 import type { TouchButton } from '../input/TouchController';
 import { CalibrationUI } from './CalibrationUI';
 
-import { aberrantSpriteUrl, scenePreviewUrl, spriteUrlFromKey } from '../assets';
+import { aberrantSpriteUrl, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
 import { GEAR, requirementText } from '../core/progression';
 import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
@@ -189,16 +189,15 @@ export class FishingUI {
       </div>
 
       <div class="overlay title" data-id="start">
-        <div class="panel">
-          <div class="title-fish">🎣</div>
-          <h1>IN TOO DEEP</h1>
-          <h3>a gyroscope fishing game</h3>
-          <p class="title-stats" data-id="titleStats"></p>
-          <div class="col">
-            <button class="btn primary big" data-id="startMotion">PLAY WITH MOTION</button>
+        <div class="title-wrap">
+          <img class="title-logo" src="${harbourAsset('title-logo.png')}" alt="In Too Deep" />
+          <p class="title-tag">a gyroscope fishing game</p>
+          <div class="title-btns">
+            <button class="btn primary big" data-id="startMotion">▶ PLAY WITH MOTION</button>
             <button class="btn big" data-id="startTouch">PLAY WITH TOUCH</button>
           </div>
-          <p class="small">Keyboard: ←/→ (↑/↓) aim &amp; counter · Space cast / hook · hold E reel · C recalibrate · Esc pause</p>
+          <p class="title-stats" data-id="titleStats"></p>
+          <p class="small title-keys">Keyboard: ←/→ (↑/↓) aim &amp; counter · Space cast / hook · hold E reel · C recalibrate · Esc pause</p>
         </div>
       </div>
 
@@ -824,7 +823,8 @@ export class FishingUI {
       .map((a) => {
         const key = aberrationKey(a);
         const known = codex.has(key);
-        return `<div class="fd-ab ${known ? 'found' : 'locked'}"><img src="${aberrantSpriteUrl(key)}" alt="" /><span>${known ? a.name : '???'}</span></div>`;
+        const r = codex.aberrationRecord(key);
+        return `<div class="fd-ab ${known ? 'found' : 'locked'}"><img src="${aberrantSpriteUrl(key)}" alt="" /><span>${known ? a.name : '???'}</span>${r ? `<span class="w">${r.minKg.toFixed(2)}–${r.maxKg.toFixed(2)} kg</span>` : ''}</div>`;
       })
       .join('');
     det.innerHTML = `<div class="fd-art"><img src="${spriteUrlFromKey(sp.spriteKey)}" alt="" /></div>
@@ -833,7 +833,9 @@ export class FishingUI {
         <div class="stars">${'★'.repeat(sp.tier)}${'☆'.repeat(5 - sp.tier)} <span class="small">difficulty</span></div>
         <dl>
           <dt>Size</dt><dd>${sp.weightRangeKg[0]}–${sp.weightRangeKg[1]} kg</dd>
-          <dt>Your best</dt><dd>${rec ? `${rec.bestKg.toFixed(2)} kg · caught ${rec.count}×` : '—'}</dd>
+          <dt>Heaviest</dt><dd>${rec ? `${rec.maxKg.toFixed(2)} kg` : '—'}</dd>
+          <dt>Lightest</dt><dd>${rec ? `${rec.minKg.toFixed(2)} kg` : '—'}</dd>
+          <dt>Caught</dt><dd>${rec ? `${rec.count}×` : '—'}</dd>
           <dt>Found in</dt><dd>${homes || '—'}</dd>
         </dl>
         ${abs.length ? `<div class="fd-abs"><span class="small">Aberrant forms ${abs.filter((a) => codex.has(aberrationKey(a))).length}/${abs.length}</span><div class="fd-ab-row">${absHtml}</div></div>` : ''}
@@ -866,7 +868,8 @@ export class FishingUI {
       card.innerHTML = `<img src="${aberrantSpriteUrl(key)}" alt="" />
         <b>${known ? a.name : '???'}</b>
         <span class="tag">${base.name} aberration</span>
-        <span class="trait">${known ? a.trait : 'Not yet caught'}</span>`;
+        <span class="trait">${known ? a.trait : 'Not yet caught'}</span>
+        ${known && codex.aberrationRecord(key) ? `<span class="w">Lightest ${codex.aberrationRecord(key)!.minKg.toFixed(2)} · heaviest ${codex.aberrationRecord(key)!.maxKg.toFixed(2)} kg</span>` : ''}`;
       grid.appendChild(card);
     }
   }

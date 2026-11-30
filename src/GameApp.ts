@@ -80,6 +80,11 @@ export class GameApp {
     });
   }
 
+  /** Re-measure the Phaser canvas (after a rotation or other viewport change). */
+  refreshScale(): void {
+    this.game?.scale.refresh();
+  }
+
   /** Called by each scene at the end of create(). */
   attachScene(scene: Phaser.Scene): void {
     this.scene = scene;

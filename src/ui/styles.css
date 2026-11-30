@@ -5,6 +5,7 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --ink: #0f1a2b;
   --panel: rgba(12, 22, 40, 0.82);
+  --solid: #0b1730; /* modals and cards: fully opaque, no scene showing through */
   --accent: #ffcf4a;
   --good: #3fd17f;
   --warn: #ffb02e;
@@ -13,10 +14,10 @@
   font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; }
-#game { position: fixed; inset: 0; } /* full-bleed: the art runs under the notch, the HUD stays inside the safe area */
+html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+#game { position: fixed; top: 0; left: 0; width: var(--app-w, 100%); height: var(--app-h, 100dvh); } /* full-bleed: the art runs under the notch, the HUD stays inside the safe area */
 #game canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
-#ui-root { position: fixed; inset: 0; pointer-events: none; }
+#ui-root { position: fixed; top: 0; left: 0; width: var(--app-w, 100%); height: var(--app-h, 100dvh); pointer-events: none; }
 #ui { position: absolute; inset: 0; color: #fff; pointer-events: none; }
 #ui button, #ui .overlay, #ui .result .card, #ui input { pointer-events: auto; }
 .hidden { display: none !important; }
@@ -88,8 +89,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
 
 /* result */
-.result { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 12, 24, 0.35); }
-.card { background: var(--panel); border: 2px solid rgba(255,255,255,.25); border-radius: 20px; padding: 14px 26px 16px; text-align: center; min-width: min(60vw, 380px); max-height: 88vh; animation: rise2 0.35s ease-out both; }
+/* the result screen is a full opaque page, not a dim over the scene */
+.result { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 35%, #15294d, #070f1f 75%); }
+.card { background: var(--solid); border: 2px solid rgba(255,255,255,.25); border-radius: 20px; padding: 14px 26px 16px; text-align: center; min-width: min(60vw, 380px); max-height: 88vh; animation: rise2 0.35s ease-out both; }
 @keyframes rise2 { from { opacity: 0; transform: translateY(16px) scale(.94); } to { opacity: 1; transform: none; } }
 .card h2 { margin: 0 0 4px; font-size: clamp(22px, 6vh, 36px); letter-spacing: 2px; }
 .card h2.win { color: var(--accent); text-shadow: 0 0 16px rgba(255,200,60,.6); }
@@ -105,7 +107,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .btn.big { min-height: 60px; font-size: 19px; min-width: 240px; }
 .btn:disabled { opacity: .45; }
 .btn:active { transform: scale(.97); }
-.overlay { position: absolute; inset: 0; background: rgba(4, 10, 22, .82); display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px); overflow: auto; }
+.overlay { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #15294d, #070f1f 75%); display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px); overflow: auto; }
 .panel { max-width: min(92vw, 560px); text-align: center; }
 .panel h1 { margin: 0; font-size: clamp(30px, 9vh, 54px); letter-spacing: 2px; color: var(--accent); text-shadow: 0 4px 0 #7a4b00; }
 .panel h2 { margin: 0 0 6px; font-size: clamp(20px, 5.4vh, 30px); }
@@ -158,7 +160,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 @media (max-width: 700px) { .dest-grid { grid-template-columns: 1fr; } }
 
 /* aberrations */
-.card.aberrant { border-color: #b878ff; box-shadow: 0 0 28px rgba(184, 120, 255, .55); background: rgba(26, 12, 48, .9); }
+.card.aberrant { border-color: #b878ff; box-shadow: 0 0 28px rgba(184, 120, 255, .55); background: #1a0c30; }
 .card h2.abr { color: #d9a8ff; text-shadow: 0 0 16px rgba(184, 120, 255, .8); }
 .res-trait { font-style: italic; font-size: clamp(11px, 2.8vh, 15px); color: #e6c9ff; max-width: 380px; margin: 2px auto 4px; }
 .badge { display: inline-block; background: linear-gradient(#ffd24a, #f08a1c); color: #3a1c00; font-weight: 900; font-size: 12px; letter-spacing: 1px; padding: 3px 10px; border-radius: 999px; margin: 4px 0; animation: pulse .5s ease-in-out infinite alternate; }
@@ -207,13 +209,15 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .gear-card .meta { font-size: 10px; opacity: .7; }
 .gear-card .unlocks { font-size: 10px; color: #9fd0ff; margin-top: auto; }
 
-/* title screen: the animated harbour shows through */
-.overlay.title { background: linear-gradient(rgba(4,10,22,.25), rgba(4,10,22,.8)); }
-.overlay.title .panel h1 { font-size: clamp(36px, 13vh, 76px); letter-spacing: 4px; text-shadow: 0 4px 0 #7a4b00, 0 8px 0 rgba(0,0,0,.45); }
-.overlay.title .panel h3 { letter-spacing: 3px; text-transform: uppercase; font-size: 13px; }
-.title-fish { font-size: clamp(28px, 8vh, 44px); animation: titlebob 2.2s ease-in-out infinite reverse; }
-.title-stats { font-weight: 700; opacity: .9; }
-@keyframes titlebob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+/* title screen: the one overlay that is NOT opaque - the animated harbour (drifting clouds, bobbing boat) is the backdrop */
+.overlay.title { background: linear-gradient(rgba(4,10,22,0) 0%, rgba(4,10,22,0) 38%, rgba(4,10,22,.72) 100%); align-items: stretch; }
+.title-wrap { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; padding: 2vh 0 1vh; }
+.title-logo { height: clamp(96px, 38vh, 250px); width: auto; image-rendering: pixelated; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
+.title-tag { margin: 0; font-size: 12px; letter-spacing: 4px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+.title-btns { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.title-btns .btn.big { min-width: 220px; min-height: 54px; font-size: 17px; }
+.title-stats { margin: 0; font-weight: 700; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.7); }
+.title-keys { margin: 0; text-shadow: 0 1px 0 rgba(0,0,0,.8); opacity: .85; }
 
 /* result actions + collection */
 .res-actions { margin: 8px 0 0; }
@@ -243,3 +247,6 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .fd-ab.locked img { filter: brightness(0); opacity: .3; }
 @media (max-width: 900px) { .fish-grid { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 600px) { .fish-grid { grid-template-columns: repeat(3, 1fr); } }
+.fd-ab { width: 92px; }
+.fd-ab .w, .log-card .w { display: block; font-size: 9px; opacity: .8; color: var(--accent); }
+.log-card .w { font-size: 10px; }

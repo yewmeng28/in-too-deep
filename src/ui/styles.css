@@ -308,3 +308,49 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .fish-detail .fd-art { position: sticky; top: 0; align-self: flex-start; }
 .fd-info .stars { line-height: 1.5; padding-top: 2px; white-space: nowrap; overflow: visible; }
 .fish-card .tag { white-space: nowrap; line-height: 1.4; }
+
+/* aquarium: a full-screen tank scene, plus a management panel */
+.overlay.bg-aquarium { background-image: linear-gradient(rgba(6,12,26,.3), rgba(6,12,26,.55)), url('../assets/harbour/bg-aquarium.png'); }
+.tankscr { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #1c5a8c center / cover no-repeat; image-rendering: pixelated; animation: tankin .6s ease-out both; }
+.tankscr.lvl-1 { background-image: url('../assets/harbour/tank-1.png'); }
+.tankscr.lvl-2 { background-image: url('../assets/harbour/tank-2.png'); }
+.tankscr.lvl-3 { background-image: url('../assets/harbour/tank-3.png'); }
+.tankscr.lvl-4 { background-image: url('../assets/harbour/tank-4.png'); }
+@keyframes tankin { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+.tank-light { position: absolute; inset: -10% -10%; pointer-events: none; background: repeating-linear-gradient(105deg, rgba(255,255,255,.07) 0 6vw, transparent 6vw 17vw); animation: tlight 16s ease-in-out infinite alternate; }
+@keyframes tlight { from { transform: translateX(-4vw); } to { transform: translateX(4vw); } }
+.tank-bubbles, .tank-fishes { position: absolute; inset: 0; pointer-events: none; }
+.tank-fishes { pointer-events: auto; }
+.bub { position: absolute; bottom: -4%; left: var(--x); width: var(--b); height: var(--b); border: 2px solid rgba(222, 246, 255, .75); border-radius: 50%; animation: tbub var(--d) linear var(--dl) infinite; }
+@keyframes tbub { from { transform: translateY(0) translateX(0); opacity: .85; } 50% { transform: translateY(-55vh) translateX(10px); } to { transform: translateY(-105vh) translateX(-6px); opacity: 0; } }
+.tankbar { position: absolute; top: calc(var(--safe-t) + 8px); left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.tankbar .btn { pointer-events: auto; min-height: 44px; font-size: 14px; }
+.tank-title { display: flex; flex-direction: column; align-items: center; background: rgba(8, 20, 40, .62); border-radius: 12px; padding: 4px 14px; line-height: 1.25; text-shadow: 0 1px 2px #000; }
+.tank-title b { font-size: 15px; }
+.tank-title span { font-size: 11px; opacity: .85; }
+.tankinfo { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 14px); transform: translateX(-50%); background: rgba(8, 20, 40, .82); border: 1.5px solid rgba(255,255,255,.35); border-radius: 12px; padding: 8px 16px; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.tankinfo em { color: #d9a8ff; font-style: normal; font-weight: 800; }
+.tank-empty-full { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; max-width: 70vw; background: rgba(8, 20, 40, .6); border-radius: 14px; padding: 12px 18px; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.tank-empty-full b { font-size: 18px; }
+.tank-empty-full span { font-size: 13px; opacity: .9; }
+.tf { position: absolute; top: var(--y); left: 0; width: var(--w); cursor: pointer; animation: tswim var(--dur) ease-in-out var(--delay) infinite alternate; }
+.tf .bob { animation: tbob 3.2s ease-in-out infinite alternate; }
+.tf img { display: block; width: 100%; image-rendering: pixelated; animation: tflip calc(var(--dur) * 2) steps(1, end) var(--delay) infinite; }
+.tf.ab img { filter: drop-shadow(0 0 4px #c78bff) drop-shadow(0 0 8px rgba(184, 120, 255, .7)); }
+.tf.sel img { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(255,255,255,.9)); }
+@keyframes tswim { from { left: 1%; } to { left: calc(99% - var(--w)); } }
+@keyframes tbob { from { transform: translateY(-5px); } to { transform: translateY(6px); } }
+@keyframes tflip { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } 100% { transform: scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) { .tf, .tf .bob, .tf img, .bub, .tank-light, .tankscr { animation: none; } .tf { left: calc(var(--y) * 1.6); } }
+.tank-side { min-width: 0; }
+.tank-list { max-height: 46vh; overflow-y: auto; text-align: left; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.trow { display: flex; align-items: center; gap: 8px; background: rgba(20, 38, 68, .9); border-radius: 10px; padding: 4px 8px; margin: 4px 0; }
+.trow.weird { border: 1px solid #b878ff; background: rgba(38, 18, 70, .9); }
+.trow > img { width: 44px; flex: none; image-rendering: pixelated; }
+.tinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 11px; line-height: 1.25; }
+.tinfo b { font-size: 12px; }
+.tinfo span { opacity: .8; }
+.tinfo em { color: #ffb49a; font-style: normal; font-size: 10px; }
+.trow .btn { min-height: 34px; font-size: 11px; padding: 4px 10px; flex: none; }
+.trow.no { opacity: .85; }
+.res-note { min-height: 0; margin-top: 6px; font-size: 12px; color: #ffb49a; }

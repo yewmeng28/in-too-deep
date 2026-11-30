@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABERRATIONS, aberrationKey } from '../src/core/aberrations';
-import { describeFish, MAX_TANK, minTankFor, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
+import { describeFish, MAX_TANK, minTankFor, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
 import { ALL_SPECIES } from '../src/core/fishData';
 import type { CatchResult } from '../src/core/fishingTypes';
 import { Progress } from '../src/core/progression';
@@ -155,5 +155,29 @@ describe('keeping fish in the aquarium', () => {
     expect(d.tankLevel).toBe(MAX_TANK);
     expect(d.tank.length).toBe(2);
     expect(new Set(d.tank.map((h) => h.id)).size).toBe(2); // duplicate ids are made unique
+  });
+});
+
+describe('swim lanes', () => {
+  it('always put a fish on screen, above the sand, with a valid delay - for any id', () => {
+    for (let i = 0; i < 3000; i++) {
+      const id = `${Math.random().toString(36).slice(2, 8)}${i.toString(36)}`;
+      const l = swimLane(id, [0.4, 0.75, 1.5, 3][i % 4]);
+      expect(l.top).toBeGreaterThanOrEqual(5);
+      expect(l.top).toBeLessThan(57);
+      expect(l.dur).toBeGreaterThanOrEqual(16);
+      expect(l.dur).toBeLessThan(36);
+      expect(l.delay).toBeLessThanOrEqual(0);
+      expect(l.delay).toBeGreaterThan(-l.dur);
+      expect(Number.isFinite(l.delay)).toBe(true);
+      expect(l.width).toBeGreaterThanOrEqual(6);
+      expect(l.width).toBeLessThanOrEqual(24);
+    }
+  });
+
+  it('is stable for a given fish and varies between fish', () => {
+    expect(swimLane('abc', 0.75)).toEqual(swimLane('abc', 0.75));
+    const tops = new Set(Array.from({ length: 40 }, (_, i) => swimLane(`fish${i}`, 0.75).top));
+    expect(tops.size).toBeGreaterThan(10);
   });
 });

@@ -7,6 +7,7 @@ import { CalibrationUI } from './CalibrationUI';
 
 import { aberrantSpriteUrl, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
+import { describeFish, swimLane } from '../core/aquarium';
 import { BOATS, GEAR, HOLDS, requirementText } from '../core/progression';
 import { effectText, nextCost, TECHNIQUES } from '../core/research';
 import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
@@ -134,8 +135,10 @@ export class FishingUI {
           <button class="btn primary big" data-id="again">FISH AGAIN</button>
           <div class="row tight res-actions">
             <button class="btn" data-id="resInfo">📖 FISH INFO</button>
-            <button class="btn" data-id="resHarbour">⚓ BACK TO HARBOUR</button>
+            <button class="btn" data-id="resKeep">🐠 KEEP IN TANK</button>
+            <button class="btn" data-id="resHarbour">⚓ HARBOUR</button>
           </div>
+          <div class="res-note" data-id="resNote"></div>
         </div>
       </div>
 
@@ -146,6 +149,7 @@ export class FishingUI {
         <div class="row tight">
           <button class="btn primary big" data-id="sail">⚓ SET SAIL</button>
           <button class="btn big" data-id="openLog">📖 COLLECTION <b data-id="logCount"></b></button>
+          <button class="btn big" data-id="openTank">🐠 AQUARIUM <b data-id="tankCount"></b></button>
         </div>
       </div>
 
@@ -206,6 +210,34 @@ export class FishingUI {
           <p class="small">Landing fish earns research points – more for harder fish, a first-ever species and new aberrations. Spend them on permanent techniques.</p>
           <div class="tech-list" data-id="techList"></div>
           <button class="btn big" data-id="researchClose">BACK</button>
+        </div>
+      </div>
+
+      <div class="tankscr hidden lvl-1" data-id="tankScr">
+        <div class="tank-light"></div>
+        <div class="tank-bubbles" data-id="tankBubbles"></div>
+        <div class="tank-fishes" data-id="tankFishes"></div>
+        <div class="tankbar">
+          <button class="btn" data-id="tankBack">◀ HARBOUR</button>
+          <div class="tank-title" data-id="tankTitle"></div>
+          <button class="btn primary" data-id="tankManage">🐠 MANAGE &amp; UPGRADE</button>
+        </div>
+        <div class="tankinfo hidden" data-id="tankInfo"></div>
+        <div class="tank-empty-full hidden" data-id="tankEmpty"><b>Your aquarium is empty</b><span>Tap 🐠 KEEP IN TANK after a catch, or add fish from your hold.</span></div>
+      </div>
+
+      <div class="overlay hidden bg-aquarium" data-id="tankOv">
+        <div class="panel wide"><h2>Manage the aquarium <span class="small" data-id="tankSummary"></span></h2>
+          <p class="small" data-id="tankHint"></p>
+          <div class="row tight tabs">
+            <button class="btn tab on" data-ttab="hold">➕ FROM YOUR HOLD</button>
+            <button class="btn tab" data-ttab="tank">🐠 IN THE TANK</button>
+          </div>
+          <div class="tank-list" data-id="tankList"></div>
+          <div class="row">
+            <button class="btn primary big" data-id="tankBuy">UPGRADE</button>
+            <button class="btn big" data-id="tankClose">DONE</button>
+          </div>
         </div>
       </div>
 
@@ -308,6 +340,50 @@ export class FishingUI {
     click('gearBuy', () => {
       if (app.buyGear()) this.toast(`Bought the ${app.progress.gear.name}!`, 2800);
       this.renderGear();
+      this.refreshHold();
+    });
+    click('openTank', () => this.openTank());
+    click('tankBack', () => this.closeOv('tankScr'));
+    click('tankManage', () => {
+      this.renderTank();
+      this.openOv('tankOv');
+    });
+    click('tankClose', () => {
+      this.closeOv('tankOv');
+      this.renderTankScreen();
+    });
+    $(this.el, 'tankFishes').addEventListener('click', (e) => {
+      const f = (e.target as HTMLElement).closest<HTMLElement>('.tf');
+      this.selectTankFish(f?.dataset.fid ?? null);
+    });
+    $(this.el, 'tankScr').addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement).closest('.tf, button')) this.selectTankFish(null);
+    });
+    click('resKeep', () => {
+      const r = app.keepLastCatch();
+      if (r.ok) this.toast('Added to your aquarium! 🐠', 2200);
+      else this.toast(r.reason, 3200);
+      this.last = {};
+    });
+    click('tankBuy', () => {
+      if (app.buyTank()) this.toast(`Bought the ${app.progress.tankSpec.name}!`, 2800);
+      this.renderTank();
+      this.renderTankScreen();
+      this.refreshHold();
+    });
+    this.el.querySelectorAll<HTMLElement>('[data-ttab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.ttab = b.dataset.ttab === 'tank' ? 'tank' : 'hold';
+        this.renderTank();
+      }),
+    );
+    $(this.el, 'tankList').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add],[data-ret]');
+      if (!b || b.disabled) return;
+      const r = b.dataset.add ? app.moveToTank(b.dataset.add) : app.moveToHold(b.dataset.ret!);
+      if (!r.ok) this.toast(r.reason, 3200);
+      this.renderTank();
+      this.renderTankScreen();
       this.refreshHold();
     });
     click('boatClose', () => this.closeOv('boatOv'));
@@ -629,6 +705,15 @@ export class FishingUI {
       ($(this.el, 'resHarbour') as HTMLButtonElement).disabled = !s.resultReady;
       ($(this.el, 'resInfo') as HTMLButtonElement).disabled = !s.resultReady;
       this.cls('resInfo', 'hidden', st !== 'CAUGHT');
+      this.cls('resKeep', 'hidden', st !== 'CAUGHT');
+      if (st === 'CAUGHT') {
+        const k = this.app.canKeepLastCatch();
+        ($(this.el, 'resKeep') as HTMLButtonElement).disabled = !s.resultReady || !k.ok;
+        $(this.el, 'resKeep').textContent = this.app.lastCatchTanked ? '🐠 IN YOUR TANK ✓' : '🐠 KEEP IN TANK';
+        const note = $(this.el, 'resNote');
+        const text = this.app.lastCatchTanked || k.ok ? '' : k.reason;
+        if (note.textContent !== text) note.textContent = text;
+      }
     }
 
     // debug HUD
@@ -716,6 +801,7 @@ export class FishingUI {
     const weird = p.hold.filter((h) => h.aberrant).length;
     $(this.el, 'hold').textContent = p.hold.length === 0 ? `Fish hold: empty (0/${p.holdCapacity})` : `Fish hold: ${p.hold.length}/${p.holdCapacity}${p.holdFull ? ' FULL' : ''} · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
     $(this.el, 'logCount').textContent = `${this.app.codex.speciesCount}/${ALL_SPECIES.length}`;
+    $(this.el, 'tankCount').textContent = `${p.tank.length}/${p.tankSpec.capacity}`;
     $(this.el, 'coinChip').innerHTML = `${COIN} ${p.coins}`;
     $(this.el, 'gearChip').textContent = `🎣 ${p.gear.name}`;
     $(this.el, 'rpChip').textContent = `🔬 ${p.researchPoints} RP`;
@@ -852,6 +938,91 @@ export class FishingUI {
     const n = p.nextGear;
     buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'FULLY UPGRADED';
     buy.disabled = !n || !p.canBuyNext();
+  }
+
+  // ------------------------------------------------------------------ aquarium
+  private ttab: 'hold' | 'tank' = 'hold';
+
+  /** The aquarium screen: the whole screen is the tank, with the fish swimming in it. */
+  openTank(): void {
+    this.ttab = this.app.progress.hold.length === 0 && this.app.progress.tank.length > 0 ? 'tank' : 'hold';
+    this.renderTankScreen();
+    this.openOv('tankScr');
+  }
+
+  private tankSel: string | null = null;
+
+  private selectTankFish(id: string | null): void {
+    this.tankSel = this.tankSel === id ? null : id;
+    this.el.querySelectorAll<HTMLElement>('.tf').forEach((e) => e.classList.toggle('sel', e.dataset.fid === this.tankSel));
+    const info = $(this.el, 'tankInfo');
+    const f = this.tankSel ? this.app.progress.tank.find((x) => x.id === this.tankSel) : undefined;
+    info.classList.toggle('hidden', !f);
+    if (f) info.innerHTML = `<b>${f.name}</b>${f.aberrant ? ' <em>aberrant</em>' : ''} · ${f.weightKg.toFixed(2)} kg · worth ${f.value} ${COIN}`;
+  }
+
+  private renderTankScreen(): void {
+    const p = this.app.progress;
+    const t = p.tankSpec;
+    const weird = p.tank.filter((f) => f.aberrant).length;
+    const scr = $(this.el, 'tankScr');
+    scr.className = `tankscr lvl-${p.tankLevel}${this.openSet.has('tankScr') ? '' : ' hidden'}`;
+    $(this.el, 'tankTitle').innerHTML = `<b>${t.name}</b><span>${p.tank.length}/${t.capacity} fish${weird ? ` · ${weird} aberrant` : ''}</span>`;
+    $(this.el, 'tankEmpty').classList.toggle('hidden', p.tank.length > 0);
+    // bubbles drifting up (a fixed set: pure decoration)
+    const bubbles = $(this.el, 'tankBubbles');
+    if (!bubbles.firstChild) {
+      bubbles.innerHTML = Array.from({ length: 16 }, (_, i) => {
+        const x = (i * 37 + 11) % 97;
+        const size = 6 + ((i * 5) % 9);
+        return `<i class="bub" style="--x:${x}%;--b:${size}px;--d:${9 + ((i * 7) % 11)}s;--dl:-${(i * 3) % 14}s"></i>`;
+      }).join('');
+    }
+    // the swimming fish: each gets its own lane, speed and size (stable per fish, so adding one does not reshuffle the rest)
+    $(this.el, 'tankFishes').innerHTML = p.tank
+      .map((f) => {
+        const kind = describeFish(f.spriteKey);
+        const lane = swimLane(f.id, kind?.sizeScale ?? 0.75);
+        return `<div class="tf${f.aberrant ? ' ab' : ''}${f.id === this.tankSel ? ' sel' : ''}" data-fid="${f.id}" title="${f.name}" style="--y:${lane.top}%;--dur:${lane.dur}s;--delay:${lane.delay}s;--w:${lane.width.toFixed(1)}%"><div class="bob"><img src="${spriteUrlFromKey(f.spriteKey)}" alt="${f.name}" /></div></div>`;
+      })
+      .join('');
+    if (this.tankSel && !p.tank.some((x) => x.id === this.tankSel)) this.selectTankFish(null);
+  }
+
+  private renderTank(): void {
+    const p = this.app.progress;
+    const t = p.tankSpec;
+    const weird = p.tank.filter((f) => f.aberrant).length;
+    $(this.el, 'tankSummary').textContent = `— ${t.name} · ${p.tank.length}/${t.capacity} fish${weird ? ` · ${weird} aberrant` : ''}`;
+    const n = p.nextTank;
+    $(this.el, 'tankHint').innerHTML = n
+      ? `Next: <b>${n.name}</b> – room for ${n.capacity} fish, species up to difficulty ${'★'.repeat(n.maxTier)}${n.aberrant && !t.aberrant ? ', and aberrant forms' : ''}. This tank takes difficulty ${'★'.repeat(t.maxTier)}${t.aberrant ? ' and aberrant forms' : ', no aberrant forms'}.`
+      : `The ${t.name} holds anything the sea can offer.`;
+    const buy = $<HTMLButtonElement>(this.el, 'tankBuy');
+    buy.innerHTML = n ? `UPGRADE: ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'BEST AQUARIUM OWNED';
+    buy.disabled = !n || !p.canBuyTank();
+    this.el.querySelectorAll<HTMLElement>('[data-ttab]').forEach((b) => b.classList.toggle('on', b.dataset.ttab === this.ttab));
+
+    const list = $(this.el, 'tankList');
+    list.innerHTML = '';
+    if (this.ttab === 'hold') {
+      if (p.hold.length === 0) list.innerHTML = '<p class="small">Your fish hold is empty. Catch something first!</p>';
+      for (const f of p.hold) {
+        const ok = p.tankAccepts(f);
+        const row = document.createElement('div');
+        row.className = `trow${f.aberrant ? ' weird' : ''}${ok.ok ? '' : ' no'}`;
+        row.innerHTML = `<img src="${spriteUrlFromKey(f.spriteKey)}" alt="" /><div class="tinfo"><b>${f.name}</b><span>${f.weightKg.toFixed(2)} kg · ${f.value} ${COIN}</span>${ok.ok ? '' : `<em>${ok.reason}</em>`}</div><button class="btn" data-add="${f.id}" ${ok.ok ? '' : 'disabled'}>ADD</button>`;
+        list.appendChild(row);
+      }
+    } else {
+      if (p.tank.length === 0) list.innerHTML = '<p class="small">Nothing in the tank yet.</p>';
+      for (const f of p.tank) {
+        const row = document.createElement('div');
+        row.className = `trow${f.aberrant ? ' weird' : ''}`;
+        row.innerHTML = `<img src="${spriteUrlFromKey(f.spriteKey)}" alt="" /><div class="tinfo"><b>${f.name}</b><span>${f.weightKg.toFixed(2)} kg · worth ${f.value} ${COIN}</span></div><button class="btn" data-ret="${f.id}">TO HOLD</button>`;
+        list.appendChild(row);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ boat workshop + research journal

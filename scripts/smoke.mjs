@@ -102,6 +102,21 @@ try {
   check((await app(() => window.__fishing.app.progress.techniqueLevel('quickEyes'))) === 1, 'spending research points learns a technique');
   await page.tap('[data-id="researchClose"]');
 
+  // aquarium: a full-screen tank; keep a fish in it from the management panel and watch it swim
+  await app(() => window.__fishing.app.progress.recordCatch({ speciesId: 'perch', speciesName: 'Perch', weightKg: 0.8, hookQuality: 'GOOD', spriteKey: 'fish-perch', tier: 1, rarity: 'COMMON' }));
+  await app(() => window.__fishing.app.ui.openTank());
+  await page.waitForSelector('[data-id="tankScr"]', { state: 'visible' });
+  check(await page.locator('[data-id="tankEmpty"]').isVisible(), 'an empty aquarium says so');
+  await page.locator('[data-id="tankManage"]').tap({ force: true });
+  await page.waitForSelector('[data-add]', { state: 'visible' });
+  await page.locator('[data-add]').first().tap({ force: true });
+  check((await app(() => window.__fishing.app.progress.tank.length)) === 1, 'a fish can be moved from the hold into the aquarium');
+  await page.locator('[data-id="tankClose"]').tap({ force: true });
+  await page.waitForSelector('.tf', { state: 'attached' });
+  await page.waitForTimeout(900);
+  await shot('02i-aquarium');
+  check((await page.locator('.tf').count()) === 1, 'the aquarium screen shows the fish swimming');
+  await page.locator('[data-id="tankBack"]').tap({ force: true });
   await page.tap('[data-id="sail"]');
   await page.waitForSelector('.dest-card', { state: 'visible' });
   check((await page.locator('.dest-card.locked').count()) === 6, 'the new rod unlocked Driftwood Bay');

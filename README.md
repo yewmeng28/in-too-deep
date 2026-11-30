@@ -28,6 +28,7 @@ python3 tools/harbour/build_harbour_sheet.py   # animated harbour sheet -> src/a
 python3 tools/harbour/draw_screen_backdrops.py # shop / menu room backdrops (bg-*.png) -> src/assets/harbour/
 python3 tools/fishing/make_title_logo.py       # title logo -> src/assets/harbour/
 python3 tools/fishing/make_coin.py             # the pixel-art coin -> src/assets/harbour/
+python3 tools/harbour/draw_aquarium_art.py     # aquarium room + the four tank views -> src/assets/harbour/
 python3 tools/harbour/draw_title_backdrop.py   # dusk title backdrop + drifting clouds -> src/assets/harbour/
 ```
 

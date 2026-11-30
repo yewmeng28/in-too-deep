@@ -210,6 +210,17 @@ To make "upgrading your gear" possible there is now a small economy (this was ou
   aberrant catch and +15 for an aberrant form you have never caught. Spend them on seven permanent techniques, three levels each (30 / 80 / 160 RP):
   Quick Eyes (+10 % hook window per level), Calm Line (−5 % line strain), Patient Angler (−8 % wait for a bite), Strong Arms (+5 % reel speed), Tired Fish (+8 % stamina drain),
   Fishmonger (+5 % sale price), Oddity Lure (+20 % aberration chance).
+* **Aquarium** (harbour bar → 🐠 AQUARIUM, or 🐠 KEEP IN TANK on the catch card): instead of selling a fish you can **keep** it in a tank and watch it swim. The tank has a capacity, a
+  hardest species it can house (the species' difficulty tier; an aberrant form counts as its base species) and whether it can keep aberrant forms at all (`src/core/aquarium.ts`):
+
+  | Tank | Cost | Fish | Species up to | Aberrant forms |
+  |---|---|---|---|---|
+  | Fish Bowl | free | 4 | tier 2 | no |
+  | Glass Tank | 500 | 8 | tier 3 | yes |
+  | Reef Tank | 2 500 | 14 | tier 4 | yes |
+  | Grand Aquarium | 10 000 | 24 | tier 5 (everything) | yes |
+
+  The aquarium is its own **full-screen scene**: the whole screen is the tank, with the fish swimming, bubbles rising and light drifting; tap a fish to see its name, weight and value. **MANAGE & UPGRADE** opens a panel to pick fish from your hold (ADD) or move them back (TO HOLD); a fish that cannot go in says why ("Too big for the Glass Tank – needs the Reef Tank"). Each tank level has a bigger, more decorated water view.
 * Progress (coins, rod / boat / hold levels, total catches, the hold, research points and techniques) is saved in `localStorage` (`itd.progress.v1`, `src/core/progression.ts`) alongside the collection.
 
 Dev switches: `?unlockall=1` opens every location, `?coins=5000` grants coins (e.g. `/?fast=1&debug=1&unlockall=1&coins=5000`). Pacing numbers (thresholds, costs, sell values) are first guesses, not playtested.

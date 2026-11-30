@@ -3,7 +3,8 @@ import { CANVAS_H, CANVAS_W, type DevFlags } from './config';
 import { DEFAULT_SESSION_CONFIG, FishingSession, type SessionSnapshot } from './core/FishingSession';
 import { DEFAULT_LOCATION, getLocation, LOCATIONS, type LocationDef } from './core/locations';
 import type { HookConfig } from './core/HookingSystem';
-import { effectiveGear, Progress, sailCheck } from './core/progression';
+import type { TankCheck } from './core/aquarium';
+import { effectiveGear, Progress, sailCheck, type CatchRecord } from './core/progression';
 import { researchPointsFor, type TechniqueId } from './core/research';
 import { Codex } from './core/codex';
 import type { CatchResult } from './core/fishingTypes';
@@ -31,6 +32,9 @@ export class GameApp {
   lastCatchValue = 0;
   /** false when the hold was full and the most recent catch had to be let go */
   lastCatchKept = true;
+  /** the most recent catch as stored (so it can be moved into the aquarium) and whether it already was */
+  lastCatchItem: CatchRecord | null = null;
+  lastCatchTanked = false;
   /** research points the most recent catch earned */
   lastResearchGain = 0;
   /** true when the most recent catch was the first of its aberration (drives the NEW DISCOVERY badge) */
@@ -128,6 +132,8 @@ export class GameApp {
     const rec = this.progress.recordCatch(result);
     this.lastCatchValue = rec.value;
     this.lastCatchKept = rec.kept;
+    this.lastCatchItem = rec;
+    this.lastCatchTanked = false;
     this.lastResearchGain = researchPointsFor({ tier: result.tier, aberrant: !!result.aberration }, firstOfSpecies, this.lastCatchIsNew);
     this.progress.addResearch(this.lastResearchGain);
     this.announceUnlocks(before);
@@ -186,6 +192,46 @@ export class GameApp {
       this.applyLoadout();
       this.audio.play('discovery');
     }
+    return ok;
+  }
+
+  /** Can the fish just caught go into the aquarium? (the catch card's KEEP button) */
+  canKeepLastCatch(): TankCheck {
+    if (!this.lastCatchItem) return { ok: false, reason: 'Nothing to keep.' };
+    if (this.lastCatchTanked) return { ok: false, reason: 'Already in your aquarium.' };
+    return this.progress.tankAccepts(this.lastCatchItem);
+  }
+
+  /** Keep the fish just caught in the aquarium instead of selling it. */
+  keepLastCatch(): TankCheck {
+    const item = this.lastCatchItem;
+    if (!item) return { ok: false, reason: 'Nothing to keep.' };
+    const r = this.progress.keepInTank(item.id, item);
+    if (r.ok) {
+      this.lastCatchTanked = true;
+      this.audio.play('discovery');
+    }
+    return r;
+  }
+
+  /** Aquarium: move a fish from the hold into the tank. */
+  moveToTank(id: string): TankCheck {
+    const r = this.progress.keepInTank(id);
+    if (r.ok) this.audio.play('click');
+    return r;
+  }
+
+  /** Aquarium: take a fish out of the tank, back into the hold. */
+  moveToHold(id: string): TankCheck {
+    const r = this.progress.returnToHold(id);
+    if (r.ok) this.audio.play('click');
+    return r;
+  }
+
+  /** Aquarium: buy the next, bigger tank. */
+  buyTank(): boolean {
+    const ok = this.progress.buyNextTank();
+    if (ok) this.audio.play('caught');
     return ok;
   }
 

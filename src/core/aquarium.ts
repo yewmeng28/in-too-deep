@@ -66,3 +66,27 @@ export function tankCheck(tank: TankLevel, spriteKey: string, count: number): Ta
   if (count >= tank.capacity) return { ok: false, reason: `The ${tank.name} is full (${tank.capacity} fish).` };
   return { ok: true };
 }
+
+/** Where and how a fish swims in the tank screen. Stable for a given fish id, so adding or removing a fish never reshuffles the rest. */
+export interface SwimLane {
+  /** distance from the top, % of the screen (always on screen, above the sand) */
+  top: number;
+  /** seconds for one crossing */
+  dur: number;
+  /** animation-delay in seconds: 0 or negative, so the fish starts part-way across (never invalid) */
+  delay: number;
+  /** sprite width, % of the screen */
+  width: number;
+}
+
+export function swimLane(id: string, sizeScale: number): SwimLane {
+  let h = 7;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // mix the bits so ids that differ only in their last character still get very different lanes
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  const dur = 16 + (h % 20);
+  // >>> (unsigned) matters: a signed >> goes negative for half of all ids, which put fish off-screen and made the delay invalid CSS
+  return { top: 5 + ((h >>> 4) % 52), dur, delay: -((h >>> 9) % dur), width: Math.min(24, Math.max(6, 7 + sizeScale * 9)) };
+}

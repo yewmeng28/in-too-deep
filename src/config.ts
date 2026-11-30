@@ -21,7 +21,9 @@ export function fishingView(viewW: number, viewH: number, worldW = GAME_W, world
   if (!(viewW > 0) || !(viewH > 0)) return { zoom: 1, centerY: worldH / 2 };
   const zoom = viewW / worldW;
   const visH = viewH / zoom;
-  return { zoom, centerY: visH <= worldH ? worldH - visH / 2 : worldH / 2 };
+  // the bottom 14 px (the jetty's underside) is the least important, so give them up too and keep more of the sky (moon, sun)
+  const bottom = worldH - 14;
+  return { zoom, centerY: visH <= bottom ? bottom - visH / 2 : worldH / 2 };
 }
 
 /** Camera zoom that keeps the whole core area (coreW x coreH world px) visible in a view of viewW x viewH CSS px. */

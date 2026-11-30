@@ -40,13 +40,13 @@ describe('fishingView', () => {
     const v = fishingView(844, 390);
     expect(v.zoom).toBeCloseTo(844 / 480);
     const visH = 390 / v.zoom;
-    expect(v.centerY + visH / 2).toBeCloseTo(270); // bottom edge = bottom of the scene
+    expect(v.centerY + visH / 2).toBeCloseTo(256); // bottom edge sits just above the scene's bottom (dock underside trimmed)
     expect(v.centerY - visH / 2).toBeGreaterThan(0); // some sky trimmed off the top
   });
   it('is unchanged on a 16:9 screen', () => {
     const v = fishingView(960, 540);
     expect(v.zoom).toBe(2);
-    expect(v.centerY).toBe(135);
+    expect(v.centerY).toBe(135); // exactly 16:9: the whole scene is shown, centred
   });
   it('centres when the screen is taller than the scene', () => expect(fishingView(800, 800).centerY).toBe(135));
 });

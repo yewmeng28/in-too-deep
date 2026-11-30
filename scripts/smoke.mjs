@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+/**
+ * Browser smoke test: drives the real game in headless Chrome through a whole fishing loop using
+ * touch (pointer) events on the on-screen buttons, and saves screenshots to ./smoke-out/.
+ *
+ *   npm run build && npm run preview &   (or npm run dev)
+ *   SMOKE_URL=http://localhost:4173 npm run smoke
+ *
+ * Needs `playwright-core` and a local Google Chrome (channel: 'chrome') – no browser download.
+ */
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+const BASE = process.env.SMOKE_URL ?? 'http://localhost:5173';
+const OUT = new URL('../smoke-out/', import.meta.url).pathname;
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+const state = () => page.evaluate(() => window.__fishing.session.state);
+const snap = () => page.evaluate(() => window.__fishing.session.getSnapshot());
+const shot = (n) => page.screenshot({ path: `${OUT}${n}.png` });
+const until = async (pred, ms, what) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await pred()) return;
+    await page.waitForTimeout(40);
+  }
+  throw new Error(`timeout waiting for ${what} (state=${await state()})`);
+};
+const check = (cond, msg) => {
+  if (!cond) throw new Error('ASSERT: ' + msg);
+  console.log('  ✔', msg);
+};
+
+try {
+  await page.goto(`${BASE}/?fast=1&debug=1&seed=7&unlockall=1`); // unlockall: the smoke test visits every location
+  await page.waitForSelector('[data-id="startTouch"]');
+  await page.waitForTimeout(800);
+  await shot('01-start');
+  await page.tap('[data-id="startTouch"]');
+  await until(async () => (await page.evaluate(() => window.__fishing.app.started)) === true, 5000, 'game start');
+  const mode = () => page.evaluate(() => window.__fishing.app.mode);
+  await until(async () => (await mode()) === 'harbour', 5000, 'harbour scene');
+  check(true, 'game starts in the harbour');
+  await page.waitForTimeout(600);
+  await shot('02-harbour');
+
+  // the aberration log lists every aberrant sub-species (locked silhouettes until caught)
+  await page.tap('[data-id="openLog"]');
+  await page.waitForSelector('.log-card', { state: 'visible' });
+  const logCards = await page.locator('.log-card').count();
+  await shot('02b-aberration-log');
+  check(logCards === 101, `aberration log lists 101 entries (${logCards})`);
+  await page.tap('[data-id="logClose"]');
+
+  // tapping a shop is a "coming soon" stub; the SET SAIL button opens the destination picker
+  await page.tap('[data-id="sail"]');
+  await page.waitForSelector('[data-sail="stillwater"]', { state: 'visible' });
+  await shot('03-destinations');
+  const cards = await page.locator('.dest-card').count();
+  check(cards === 8, `destination picker lists 8 locations (${cards})`);
+
+  // visit every location (screenshots), then fish at Stillwater for the real playthrough
+  for (const id of ['driftwood', 'mistveil', 'frostbite', 'jadelotus', 'trench', 'cinder', 'atlantis', 'stillwater']) {
+    if (!(await page.locator('[data-sail="' + id + '"]').isVisible())) {
+      await page.evaluate(() => window.__fishing.app.travelToHarbour());
+      await until(async () => (await mode()) === 'harbour', 5000, 'back in harbour');
+      await page.tap('[data-id="sail"]');
+      await page.waitForSelector('[data-sail="' + id + '"]', { state: 'visible' });
+    }
+    await page.tap('[data-sail="' + id + '"]');
+    await until(async () => (await mode()) === 'fishing', 6000, `fishing scene ${id}`);
+    await until(async () => (await page.evaluate(() => window.__fishing.app.location.id)) === id, 3000, `location ${id}`);
+    await page.waitForTimeout(700);
+    await shot(`04-${id}`);
+    check(true, `can sail to ${id}`);
+  }
+  check((await state()) === 'IDLE', 'enters IDLE at the fishing spot');
+  await shot('05-idle');
+
+  // aim with the touch pads, then cast
+  const hold = async (sel, ms) => {
+    const b = await page.locator(sel).boundingBox();
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); // tap is enough to register a press
+    await page.waitForTimeout(ms);
+  };
+  await page.evaluate(() => { const t = window.__fishing.app.touch; t.press('right'); t.press('up'); });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { const t = window.__fishing.app.touch; t.release('right'); t.release('up'); });
+  check((await state()) === 'AIMING', 'tilt/pad input starts AIMING');
+  await shot('06-aiming');
+  await page.tap('[data-id="main"]');
+  await until(async () => (await state()) === 'CASTING', 2000, 'CASTING');
+  await shot('07-casting');
+  await until(async () => (await state()) === 'WAITING_FOR_BITE', 3000, 'WAITING_FOR_BITE');
+  check(true, 'cast lands → WAITING_FOR_BITE');
+  await shot('08-waiting');
+  await until(async () => (await state()) === 'BITE_DETECTED', 8000, 'BITE_DETECTED');
+  await page.waitForTimeout(350);
+  await shot('09-bite');
+  await page.tap('[data-id="main"]'); // HOOK
+  await until(async () => (await state()) === 'HOOKING', 1500, 'HOOKING');
+  await shot('10-hooking');
+  await until(async () => (await state()) === 'FISH_FIGHT', 3000, 'FISH_FIGHT');
+  check(true, 'hook → FISH_FIGHT');
+
+  // play the fight like a human: counter the pull, pulse the reel
+  const t0 = Date.now();
+  let shotFight = false;
+  while ((await state()) === 'FISH_FIGHT' && Date.now() - t0 < 70000) {
+    const s = await snap();
+    await page.evaluate(({ pull, tension }) => {
+      const t = window.__fishing.app.touch;
+      t.release('left'); t.release('right');
+      if (pull > 0.12) t.press('left'); else if (pull < -0.12) t.press('right');
+      if (tension < 62) t.press('reel'); else t.release('reel');
+    }, { pull: s.fishPull, tension: s.tension });
+    if (!shotFight && s.fishDistance < 45) { await shot('11-fight'); shotFight = true; }
+    await page.waitForTimeout(30);
+  }
+  await page.evaluate(() => window.__fishing.app.touch.releaseAll());
+  const end = await state();
+  await page.waitForTimeout(900);
+  await shot('12-result');
+  check(end === 'CAUGHT' || end === 'FISH_ESCAPED', `fight ended in a result state (${end})`);
+  if (end === 'CAUGHT') {
+    const c = await page.evaluate(() => window.__fishing.session.lastCatch);
+    check(c.speciesName.length > 0 && c.weightKg > 0, `caught ${c.speciesName} ${c.weightKg}kg`);
+  }
+  await page.waitForTimeout(700);
+  await page.tap('[data-id="again"]');
+  await until(async () => (await state()) === 'IDLE', 2000, 'FISH AGAIN → IDLE');
+  check(true, 'FISH AGAIN returns to IDLE and a new cast can begin');
+  await page.keyboard.press('Space');
+  await until(async () => (await state()) === 'CASTING', 2000, 'keyboard cast');
+  check(true, 'keyboard Space casts');
+
+  // portrait → rotate overlay
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const rotateVisible = await page.evaluate(() => !document.querySelector('[data-id="rotate"]').classList.contains('hidden'));
+  await shot('13-portrait');
+  check(rotateVisible, 'portrait shows the rotate-to-landscape overlay');
+
+  check(errors.length === 0, `no page errors (${errors.join(' | ') || 'none'})`);
+  console.log('SMOKE PASSED');
+} catch (e) {
+  console.error('SMOKE FAILED:', e.message, errors);
+  await shot('failure').catch(() => {});
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

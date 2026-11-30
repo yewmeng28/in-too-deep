@@ -13,6 +13,17 @@ export const HARBOUR_PAD = 40;
 export const HARBOUR_SHEET_W = HARBOUR_W + 2 * HARBOUR_PAD;
 export const HARBOUR_BG = '#0b1c30';
 
+/**
+ * Fishing-scene camera for a view of viewW x viewH: fit the scene's full WIDTH (so a wide phone screen is filled edge to edge, not
+ * letterboxed) and keep the bottom of the scene (dock, rod, water) in view, trimming empty sky off the top instead.
+ */
+export function fishingView(viewW: number, viewH: number, worldW = GAME_W, worldH = GAME_H): { zoom: number; centerY: number } {
+  if (!(viewW > 0) || !(viewH > 0)) return { zoom: 1, centerY: worldH / 2 };
+  const zoom = viewW / worldW;
+  const visH = viewH / zoom;
+  return { zoom, centerY: visH <= worldH ? worldH - visH / 2 : worldH / 2 };
+}
+
 /** Camera zoom that keeps the whole core area (coreW x coreH world px) visible in a view of viewW x viewH CSS px. */
 export function fitZoom(viewW: number, viewH: number, coreW: number, coreH: number): number {
   if (!(viewW > 0) || !(viewH > 0)) return 1;

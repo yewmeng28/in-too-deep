@@ -56,6 +56,11 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.goto(`${BASE}/?fast=1&debug=1&quiet=1&seed=7&coins=250`); // 250 coins = exactly the Fiberglass Rod
   await startGame();
+  await page.waitForTimeout(1500); // the signs fade in after the title -> harbour transition
+  await page.locator('.hlabel[data-spot="gearShop"]').tap({ force: true });
+  await page.waitForSelector('[data-id="gearBuy"]', { state: 'visible' });
+  check(true, 'tapping a shop sign opens that shop');
+  await page.tap('[data-id="gearClose"]');
   await page.tap('[data-id="sail"]');
   await page.waitForSelector('.dest-card', { state: 'visible' });
   check((await page.locator('.dest-card.locked').count()) === 7, 'a fresh player sees 7 of the 8 locations locked');

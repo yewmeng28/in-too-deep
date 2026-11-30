@@ -566,10 +566,20 @@ export class FishingUI {
   private harbourLabelsOn = false;
 
   /** Signs over the harbour buildings: real page text (crisp at any zoom), sized with the camera zoom, ignoring taps. */
-  setHarbourLabels(items: { x: number; y: number; icon: string; name: string; sub: string }[], zoom: number): void {
+  setHarbourLabels(items: { spot: HarbourSpot; x: number; y: number; icon: string; name: string; sub: string }[], zoom: number): void {
     const box = $(this.el, 'hlabels');
     box.style.setProperty('--hz', String(zoom));
-    box.innerHTML = items.map((l) => `<div class="hlabel" style="left:${Math.round(l.x)}px;top:${Math.round(l.y)}px"><b>${l.icon} ${l.name}</b><span>${l.sub}</span></div>`).join('');
+    if (!box.dataset.wired) {
+      box.dataset.wired = '1';
+      box.addEventListener('click', (e) => {
+        const spot = (e.target as HTMLElement).closest<HTMLElement>('.hlabel')?.dataset.spot as HarbourSpot | undefined;
+        if (!spot) return;
+        this.app.audio.unlock();
+        this.app.audio.play('click');
+        this.harbourTap(spot);
+      });
+    }
+    box.innerHTML = items.map((l) => `<button class="hlabel" data-spot="${l.spot}" style="left:${Math.round(l.x)}px;top:${Math.round(l.y)}px" aria-label="${l.name}: ${l.sub}"><b>${l.icon} ${l.name} <i>›</i></b><span>${l.sub}</span></button>`).join('');
   }
 
   private refreshLabels(): void {

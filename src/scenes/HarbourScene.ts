@@ -15,14 +15,14 @@ const SPOTS: { id: HarbourSpot; x: number; y: number; w: number; h: number }[] =
   { id: 'sign', x: 286, y: 146, w: 34, h: 34 },
 ];
 
-/** Signs shown over the buildings (as crisp page text, see FishingUI.setHarbourLabels). x / y are harbour-art pixels (the top-centre of the sign). */
+/** Signs over the buildings: real buttons (see FishingUI.setHarbourLabels) that open the shop, like tapping the building itself. x / y are harbour-art pixels (the top-centre of the sign). */
 const INTRO_ZOOM = 1.14;
-const LABELS: { x: number; y: number; icon: string; name: string; sub: string }[] = [
-  { x: 39, y: 24, icon: '🐟', name: 'FISH MARKET', sub: 'Sell fish for coins' },
-  { x: 97, y: 58, icon: '🎣', name: 'GEAR SHOP', sub: 'Buy better rods' },
-  { x: 143, y: 34, icon: '⛵', name: 'BOAT WORKSHOP', sub: 'Boats & fish hold' },
-  { x: 188, y: 70, icon: '🔬', name: 'RESEARCH', sub: 'Learn new skills' },
-  { x: 274, y: 30, icon: '⚓', name: 'SET SAIL', sub: 'Pick a fishing spot' },
+const LABELS: { spot: HarbourSpot; x: number; y: number; icon: string; name: string; sub: string }[] = [
+  { spot: 'fishMarket', x: 39, y: 24, icon: '🐟', name: 'FISH MARKET', sub: 'Sell fish for coins' },
+  { spot: 'gearShop', x: 97, y: 58, icon: '🎣', name: 'GEAR SHOP', sub: 'Buy better rods' },
+  { spot: 'boatWorkshop', x: 143, y: 34, icon: '⛵', name: 'BOAT WORKSHOP', sub: 'Boats & fish hold' },
+  { spot: 'research', x: 188, y: 70, icon: '🔬', name: 'RESEARCH', sub: 'Learn new skills' },
+  { spot: 'boat', x: 274, y: 30, icon: '⚓', name: 'SET SAIL', sub: 'Pick a fishing spot' },
 ];
 
 /**

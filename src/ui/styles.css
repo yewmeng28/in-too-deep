@@ -372,3 +372,8 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .tinfo em.gain { color: #8be8a8; }
 .tank-title span + span { opacity: .95; }
 @media (prefers-reduced-motion: reduce) { .btn.good, .coinfly { animation: none; } }
+
+/* the harbour signs are buttons: tap one to open that shop (the buildings still work too) */
+.hlabel { pointer-events: auto; cursor: pointer; font: inherit; color: inherit; touch-action: manipulation; }
+.hlabel b i { font-style: normal; color: #ffe27a; margin-left: .15em; }
+.hlabel:active { transform: translateX(-50%) scale(.95); background: rgba(40, 70, 110, .95); }

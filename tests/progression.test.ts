@@ -157,6 +157,16 @@ describe('Progress', () => {
     expect(b.coins).toBe(a.coins);
   });
 
+  it('a big unsold hold survives a reload (no silent loss of fish or coins)', () => {
+    const st = store();
+    const a = new Progress(st);
+    for (let i = 0; i < 700; i++) a.recordCatch(fish());
+    const value = a.holdValue;
+    const b = new Progress(st);
+    expect(b.hold.length).toBe(700);
+    expect(b.holdValue).toBe(value);
+  });
+
   it('survives corrupt, hostile or unavailable storage', () => {
     expect(new Progress(store('{not json')).coins).toBe(0);
     const weird = new Progress(store(JSON.stringify({ coins: -50, gearLevel: 99, totalCaught: 'x', hold: 'no' })));

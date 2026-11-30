@@ -67,6 +67,8 @@ interface ProgressData {
 }
 
 const KEY = 'itd.progress.v1';
+/** sanity cap when loading a (possibly hand-edited) save; far above anything a real hold reaches */
+const MAX_HOLD = 5000;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export interface UnlockStatus {
@@ -91,7 +93,7 @@ export class Progress {
           coins: Math.max(0, Math.floor(Number(d.coins) || 0)),
           gearLevel: Math.min(MAX_GEAR, Math.max(1, Math.floor(Number(d.gearLevel) || 1))),
           totalCaught: Math.max(0, Math.floor(Number(d.totalCaught) || 0)),
-          hold: Array.isArray(d.hold) ? d.hold.filter((h) => h && typeof h.value === 'number').slice(0, 500) : [],
+          hold: Array.isArray(d.hold) ? d.hold.filter((h) => h && typeof h.value === 'number').slice(0, MAX_HOLD) : [],
         };
       }
     } catch {

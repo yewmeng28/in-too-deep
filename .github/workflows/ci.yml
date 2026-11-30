@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Fast, required checks: types, unit tests, production build.
+  test:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # Plays the real game in headless Chrome (touch controls, every location, the aberration log) and keeps screenshots.
+  # On pushes to main it also publishes the screenshots and keeps the README gallery pointing at them.
+  # The end-to-end test has never run in CI before, so a failure here is reported without turning the whole workflow red
+  # (continue-on-error). Remove that line once it has proven stable.
+  screenshots:
+    name: Gameplay screenshots
+    needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    permissions:
+      contents: write # publish the screenshots branch and update the README (pushes to main only)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Serve the production build
+        run: |
+          nohup npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -sf http://localhost:4173 > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:4173 > /dev/null
+
+      # ubuntu-latest ships Google Chrome; the smoke test drives it through playwright-core (no browser download).
+      - name: Play a full game in headless Chrome
+        id: smoke
+        env:
+          SMOKE_URL: http://localhost:4173
+        run: npm run smoke
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gameplay-screenshots
+          path: smoke-out/
+          if-no-files-found: warn
+
+      - name: Show the preview server log on failure
+        if: failure()
+        run: cat preview.log || true
+
+      - name: Publish screenshots and refresh the README gallery
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.smoke.outcome == 'success'
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # 1. the images live on an orphan `screenshots` branch that is force-pushed (one commit), so main's history never grows
+          node scripts/update-readme-screenshots.mjs smoke-out README.md "$REPO" shots-out
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          (
+            cd shots-out
+            git init -q -b screenshots
+            git add -A
+            git commit -q -m "Gameplay screenshots from ${SHA}"
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" screenshots
+          )
+          # 2. the README only changes when the gallery structure changes (the image URLs are stable), so this is usually a no-op
+          if ! git diff --quiet -- README.md; then
+            git add README.md
+            git commit -q -m "docs: refresh README screenshot gallery [skip ci]"
+            git push -q origin HEAD:main
+          fi

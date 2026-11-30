@@ -1,0 +1,279 @@
+import Phaser from 'phaser';
+import { CANVAS_H, CANVAS_W, type DevFlags } from './config';
+import { DEFAULT_SESSION_CONFIG, FishingSession, type SessionSnapshot } from './core/FishingSession';
+import { DEFAULT_LOCATION, getLocation, LOCATIONS, type LocationDef } from './core/locations';
+import { gearStats, Progress } from './core/progression';
+import { Codex } from './core/codex';
+import type { CatchResult } from './core/fishingTypes';
+import { mathRng, seededRng } from './core/rng';
+import { AudioFx } from './audio/AudioFx';
+import { InputManager } from './input/InputManager';
+import { KeyboardController } from './input/KeyboardController';
+import { MotionController, type MotionStatus } from './input/MotionController';
+import { TouchController } from './input/TouchController';
+import { loadSettings, saveSettings, type InputSettings } from './input/settings';
+import { FishingScene } from './scenes/FishingScene';
+import { HarbourScene } from './scenes/HarbourScene';
+import { FishingUI } from './ui/FishingUI';
+
+/**
+ * Composition root: owns the session, input sources, audio, UI and the Phaser game, and runs one
+ * "frame" (poll input → advance session → render → update HUD) per Phaser update.
+ */
+export class GameApp {
+  readonly session: FishingSession;
+  readonly audio = new AudioFx();
+  readonly codex = new Codex();
+  readonly progress = new Progress();
+  /** coins the most recent catch is worth (for the catch card) */
+  lastCatchValue = 0;
+  /** true when the most recent catch was the first of its aberration (drives the NEW DISCOVERY badge) */
+  lastCatchIsNew = false;
+  readonly motion = new MotionController();
+  readonly touch = new TouchController();
+  readonly keyboard = new KeyboardController();
+  readonly input = new InputManager({ motion: this.motion, touch: this.touch, keyboard: this.keyboard });
+  readonly ui: FishingUI;
+  settings: InputSettings;
+  game!: Phaser.Game;
+  /** the scene currently on screen */
+  scene: Phaser.Scene | null = null;
+  mode: 'harbour' | 'fishing' = 'harbour';
+  location: LocationDef = DEFAULT_LOCATION;
+  started = false;
+  paused = false;
+  private travelling = false;
+
+  constructor(
+    readonly root: HTMLElement,
+    readonly flags: DevFlags,
+  ) {
+    this.session = new FishingSession(flags.seed !== null ? seededRng(flags.seed) : mathRng, DEFAULT_SESSION_CONFIG);
+    if (flags.fast) this.session.biteOverride = { minDelay: 1, maxDelay: 2, hints: [1, 1] };
+    if (flags.unlockAll) this.progress.unlockAll = true;
+    if (flags.coins > 0) this.progress.grant(flags.coins);
+    this.session.gear = gearStats(this.progress.gearLevel);
+    this.session.setLocation(this.location);
+    this.settings = loadSettings();
+    this.applySettings();
+    this.ui = new FishingUI(this, root);
+    this.motion.onStatus((s) => this.ui.onMotionStatus(s));
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.onBackgrounded();
+    });
+    window.addEventListener('blur', () => this.touch.releaseAll());
+  }
+
+  mountGame(parent: HTMLElement): void {
+    this.game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent,
+      width: CANVAS_W,
+      height: CANVAS_H,
+      pixelArt: true,
+      roundPixels: true,
+      backgroundColor: '#000000',
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      input: { activePointers: 1 },
+      scene: [new HarbourScene(this), new FishingScene(this)],
+    });
+  }
+
+  /** Called by each scene at the end of create(). */
+  attachScene(scene: Phaser.Scene): void {
+    this.scene = scene;
+    this.travelling = false;
+    if (scene instanceof FishingScene) {
+      this.mode = 'fishing';
+      this.ui.onEnterFishing(this.location);
+    } else {
+      this.mode = 'harbour';
+      this.session.resetToIdle();
+      this.touch.releaseAll();
+      this.ui.onEnterHarbour();
+      if (!this.started) this.ui.onReady();
+    }
+  }
+
+  /** Called by the scene when a fish is landed. */
+  onCatch(result: CatchResult): void {
+    this.lastCatchIsNew = this.codex.record(result);
+    if (this.lastCatchIsNew) window.setTimeout(() => this.audio.play('discovery'), 650);
+    const before = this.progress.unlockedIds(LOCATIONS);
+    this.lastCatchValue = this.progress.recordCatch(result).value;
+    this.announceUnlocks(before);
+  }
+
+  /** Toast any locations that just opened (after a catch or a gear purchase). */
+  private announceUnlocks(before: Set<string>): void {
+    const fresh = LOCATIONS.filter((l) => this.progress.isUnlocked(l) && !before.has(l.id));
+    if (fresh.length > 0) {
+      this.ui.toast(`🔓 New location unlocked: ${fresh.map((l) => l.name).join(', ')}!`, 5200);
+      window.setTimeout(() => this.audio.play('discovery'), 400);
+    }
+  }
+
+  /** Fish Market: sell the whole hold. */
+  sellAll(): number {
+    const earned = this.progress.sellAll();
+    if (earned > 0) this.audio.play('hookPerfect');
+    return earned;
+  }
+
+  /** Gear Shop: buy the next rod. */
+  buyGear(): boolean {
+    const before = this.progress.unlockedIds(LOCATIONS);
+    const ok = this.progress.buyNextGear();
+    if (ok) {
+      this.session.gear = gearStats(this.progress.gearLevel);
+      this.audio.play('caught');
+      this.announceUnlocks(before);
+    }
+    return ok;
+  }
+
+  /** Phaser texture key for a species sprite. */
+  speciesSprite(id: string): string {
+    return `fish-${id}`;
+  }
+
+  // ---------------------------------------------------------------- travel between scenes
+  /** Sail out to a fishing location (fade, switch scene). */
+  travelToLocation(id: string): void {
+    const loc = getLocation(id);
+    if (!this.progress.isUnlocked(loc)) {
+      this.ui.toast(`${loc.name} is locked – catch more fish or upgrade your rod.`);
+      return;
+    }
+    this.transition(() => {
+      this.location = getLocation(id);
+      this.session.setLocation(this.location); // resets to IDLE, swaps species table + bite timing
+      this.scene?.scene.start('FishingScene', { locationId: this.location.id });
+    });
+  }
+
+  travelToHarbour(): void {
+    this.transition(() => {
+      this.session.resetToIdle();
+      this.scene?.scene.start('HarbourScene');
+    });
+  }
+
+  private transition(go: () => void): void {
+    const sc = this.scene;
+    if (this.travelling || !sc) return;
+    this.travelling = true;
+    this.touch.releaseAll();
+    this.audio.play('click');
+    let done = false;
+    const once = (): void => {
+      if (done) return;
+      done = true;
+      go();
+    };
+    sc.cameras.main.fadeOut(280, 0, 0, 0);
+    sc.cameras.main.once('camerafadeoutcomplete', once);
+    // never get stuck if the fade callback is missed (e.g. tab hidden)
+    window.setTimeout(once, 900);
+  }
+
+  /** Harbour frames: keep input latches drained (so a Space press there can't auto-cast later). */
+  idleFrame(): void {
+    const f = this.input.poll('IDLE');
+    if (f.pause && this.paused) this.resume();
+    if (this.started && !this.ui.blocking && f.input.castPressed) this.ui.openDestinations();
+  }
+
+  // ---------------------------------------------------------------- per-frame
+  step(dt: number): SessionSnapshot {
+    const f = this.input.poll(this.session.state);
+    if (f.pause) this.paused ? this.resume() : this.started && this.pause();
+    if (f.recalibrate && this.started) this.recalibrate();
+    this.ui.lastInput = f.input.horizontal;
+    const live = this.started && !this.paused && !this.ui.blocking && !this.ui.isPortrait();
+    if (live) this.session.update(dt, f.input);
+    return this.session.getSnapshot();
+  }
+
+  afterFrame(snap: SessionSnapshot): void {
+    this.ui.update(snap);
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+  async startGame(useMotion: boolean): Promise<void> {
+    this.audio.unlock();
+    this.audio.play('click');
+    try {
+      await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape');
+    } catch {
+      /* not supported on iOS Safari / desktop – the rotate overlay covers it */
+    }
+    if (useMotion) {
+      this.settings = { ...this.settings, motionEnabled: true };
+      const status = await this.motion.enable();
+      if (status === 'DENIED') this.ui.toast('Motion access denied – touch controls are active. You can enable it later in ⚙.');
+      if (status === 'UNSUPPORTED') this.ui.toast('No motion sensors found – use touch or keyboard.');
+      if (status === 'WAITING_FOR_DATA' || status === 'ACTIVE') {
+        this.ui.openCalibration(() => this.beginPlay());
+        return;
+      }
+    }
+    this.beginPlay();
+  }
+
+  private beginPlay(): void {
+    this.started = true;
+    this.paused = false;
+    this.ui.onStarted();
+  }
+
+  pause(): void {
+    this.paused = true;
+    this.touch.releaseAll();
+    this.ui.showPause(true);
+  }
+
+  resume(): void {
+    this.paused = false;
+    this.ui.showPause(false);
+  }
+
+  /** Re-baseline the motion neutral pose from the current pose (works mid-game). */
+  recalibrate(): void {
+    if (this.motion.calibrate()) this.ui.toast('Motion recalibrated – this is your new neutral pose.');
+    else this.ui.toast('No motion data to calibrate.');
+  }
+
+  private onBackgrounded(): void {
+    this.touch.releaseAll();
+    this.motion.processor.reset();
+    if (this.started && !this.paused) this.pause();
+  }
+
+  async enableMotion(): Promise<MotionStatus> {
+    this.audio.unlock();
+    const s = await this.motion.enable();
+    this.ui.onMotionStatus(s);
+    return s;
+  }
+
+  disableMotion(): void {
+    this.motion.stop();
+  }
+
+  // ---------------------------------------------------------------- settings
+  applySettings(): void {
+    const p = this.motion.processor;
+    p.cfg.invertHorizontal = this.settings.invertHorizontal;
+    p.cfg.invertVertical = this.settings.invertVertical;
+    p.setSensitivity(this.settings.sensitivity);
+    this.audio.setMuted(!this.settings.soundOn);
+  }
+
+  updateSettings(patch: Partial<InputSettings>): void {
+    this.settings = { ...this.settings, ...patch };
+    this.applySettings();
+    saveSettings(this.settings);
+  }
+}

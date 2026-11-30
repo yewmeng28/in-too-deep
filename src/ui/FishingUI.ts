@@ -1,0 +1,787 @@
+import type { EscapeReason, FishingState } from '../core/fishingTypes';
+import type { SessionSnapshot } from '../core/FishingSession';
+import type { GameApp } from '../GameApp';
+import type { MotionStatus } from '../input/MotionController';
+import type { TouchButton } from '../input/TouchController';
+import { CalibrationUI } from './CalibrationUI';
+
+import { aberrantSpriteUrl, scenePreviewUrl, spriteUrlFromKey } from '../assets';
+import { ABERRATIONS, aberrationKey } from '../core/aberrations';
+import { GEAR, gearOf } from '../core/progression';
+import { LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
+import { SPECIES } from '../core/fishData';
+import type { HarbourSpot } from '../scenes/HarbourScene';
+
+const SPOT_NAMES: Partial<Record<HarbourSpot, string>> = {
+  fishMarket: 'Fish Market',
+  gearShop: 'Gear Shop',
+  boatWorkshop: 'Boat Workshop',
+  research: 'Research Journal',
+};
+
+const STATUS: Record<FishingState, [string, string]> = {
+  IDLE: ['Ready to fish', 'Tilt to aim · flick back-then-forward or press CAST'],
+  AIMING: ['Aiming', 'Tilt left/right to aim, forward/back for distance, then CAST'],
+  CASTING: ['Casting…', ''],
+  WAITING_FOR_BITE: ['Waiting for a bite…', 'Watch the bobber'],
+  BITE_DETECTED: ['BITE!', 'Hook it now!'],
+  HOOKING: ['Setting the hook…', ''],
+  FISH_FIGHT: ['Fish on!', 'Tilt AGAINST the pull · hold REEL · let go when the line glows red'],
+  CAUGHT: ['Caught!', ''],
+  FISH_ESCAPED: ['It got away', ''],
+};
+
+const ESCAPE_TEXT: Record<EscapeReason, string> = {
+  EARLY_HOOK: 'Too early — you yanked before the fish had taken the bait.',
+  MISSED_HOOK: 'Too slow — the fish spat the bait. Hook when the bobber dives!',
+  LINE_BROKE: 'The line snapped! Release REEL when tension turns red.',
+  FISH_GOT_AWAY: 'The fish ran off with the line. Reel steadily and counter its pulls.',
+  TOO_SLOW: 'The fish shook the hook while you took your time.',
+};
+
+const $ = <T extends HTMLElement>(root: ParentNode, id: string): T => {
+  const el = root.querySelector(`[data-id="${id}"]`);
+  if (!el) throw new Error(`UI element ${id} missing`);
+  return el as T;
+};
+
+/** DOM overlay: HUD, touch controls, prompts, result card, menus. Reads snapshots, never mutates game logic. */
+export class FishingUI {
+  private el!: HTMLElement;
+  private cal: CalibrationUI;
+  private last: Record<string, string> = {};
+  private modal = 0;
+  private toastTimer = 0;
+  private portraitMq = window.matchMedia('(orientation: portrait)');
+  private snap: SessionSnapshot | null = null;
+
+  constructor(
+    private readonly app: GameApp,
+    private readonly root: HTMLElement,
+  ) {
+    this.build();
+    this.cal = new CalibrationUI(app, this.el);
+    this.bind();
+  }
+
+  /** true while a full-screen overlay should pause the game */
+  get blocking(): boolean {
+    return this.modal > 0 || this.cal.open;
+  }
+
+  isPortrait(): boolean {
+    return this.portraitMq.matches && window.innerHeight > window.innerWidth;
+  }
+
+  // ------------------------------------------------------------------ build
+  private build(): void {
+    const el = document.createElement('div');
+    el.id = 'ui';
+    el.innerHTML = `
+      <div class="top-bar">
+        <div class="status"><b data-id="status">Ready</b><span data-id="hint"></span></div>
+        <div class="top-right">
+          <span class="chip coins hidden" data-id="coinChip"></span>
+          <span class="chip gear hidden" data-id="gearChip"></span>
+          <span class="chip loc hidden" data-id="locChip"></span>
+          <span class="chip" data-id="motionChip">TOUCH</span>
+          <button class="icon hidden" data-id="btnHarbour" aria-label="Back to harbour">⚓</button>
+          <button class="icon" data-id="btnSettings" aria-label="Settings">⚙</button>
+          <button class="icon" data-id="btnPause" aria-label="Pause">❚❚</button>
+        </div>
+      </div>
+
+      <div class="hud hidden" data-id="hud">
+        <div class="gauge"><label>LINE TENSION</label><div class="bar tension"><i class="fill" data-id="gTension"></i><i class="needle" data-id="nTension"></i></div></div>
+        <div class="gauge"><label>FISH STAMINA</label><div class="bar stamina"><i class="fill" data-id="gStamina"></i></div></div>
+        <div class="gauge"><label>DISTANCE</label><div class="bar distance"><i class="fill" data-id="gDistance"></i></div></div>
+      </div>
+
+      <div class="pull hidden" data-id="pull">
+        <div class="pull-labels"><span>◀ FISH PULLS</span><span>PULLS ▶</span></div>
+        <div class="pull-track"><i class="pull-fish" data-id="pullFish"></i><i class="pull-you" data-id="pullYou"></i></div>
+        <div class="pull-tip" data-id="pullTip">Tilt AGAINST the fish</div>
+      </div>
+
+      <div class="prompt hidden" data-id="prompt"><div class="big" data-id="promptText">HOOK!</div><div class="window"><i data-id="promptBar"></i></div></div>
+      <div class="banner hidden" data-id="banner"></div>
+
+      <div class="controls left" data-id="cl">
+        <button class="pad up hidden" data-hold="up" aria-label="Farther">▲</button>
+        <div class="row">
+          <button class="pad" data-hold="left" aria-label="Left">◀</button>
+          <button class="pad" data-hold="right" aria-label="Right">▶</button>
+        </div>
+        <button class="pad down hidden" data-hold="down" aria-label="Nearer">▼</button>
+      </div>
+
+      <div class="controls right" data-id="cr">
+        <button class="main" data-id="main">CAST</button>
+      </div>
+
+      <div class="result hidden" data-id="result">
+        <div class="card" data-id="card">
+          <h2 data-id="resTitle"></h2>
+          <img data-id="resImg" class="fish-img hidden" alt="" />
+          <div class="badge hidden" data-id="resNew">★ NEW DISCOVERY</div>
+          <div class="res-name" data-id="resName"></div>
+          <div class="res-trait hidden" data-id="resTrait"></div>
+          <div class="res-line" data-id="resLine"></div>
+          <div class="res-small" data-id="resSmall"></div>
+          <button class="btn primary big" data-id="again">FISH AGAIN</button>
+        </div>
+      </div>
+
+      <div class="harbour-bar hidden" data-id="harbourBar">
+        <div class="hold" data-id="hold"></div>
+        <div class="row tight">
+          <button class="btn primary big" data-id="sail">⚓ SET SAIL</button>
+          <button class="btn big" data-id="openLog">☠ ABERRATION LOG <b data-id="logCount"></b></button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="logOv">
+        <div class="panel wide"><h2>Aberration Log <span class="small" data-id="logSummary"></span></h2>
+          <p class="small">Catch each strange sub-species to fill in its entry. They turn up more often in dark, deep water.</p>
+          <div class="log-grid" data-id="logGrid"></div>
+          <button class="btn" data-id="logClose">BACK</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="marketOv">
+        <div class="panel wide"><h2>Fish Market <span class="small" data-id="marketCoins"></span></h2>
+          <p class="small">Sell your catch for coins, then spend them at the Gear Shop.</p>
+          <div class="hold-list" data-id="holdList"></div>
+          <div class="row"><b data-id="marketTotal"></b></div>
+          <div class="row">
+            <button class="btn primary big" data-id="sellAll">SELL ALL</button>
+            <button class="btn big" data-id="marketClose">BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="gearOv">
+        <div class="panel wide"><h2>Gear Shop <span class="small" data-id="gearCoins"></span></h2>
+          <p class="small">A better rod reels faster and strains the line less. Higher-level rods also open up harder fishing spots.</p>
+          <div class="gear-list" data-id="gearList"></div>
+          <div class="row">
+            <button class="btn primary big" data-id="gearBuy">BUY</button>
+            <button class="btn big" data-id="gearClose">BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="destOv">
+        <div class="panel wide"><h2>Where to?</h2>
+          <div class="dest-grid" data-id="destGrid"></div>
+          <button class="btn" data-id="destClose">BACK TO HARBOUR</button>
+        </div>
+      </div>
+
+      <div class="overlay" data-id="start">
+        <div class="panel">
+          <h1>In Too Deep</h1>
+          <h3>Stillwater Lake</h3>
+          <p>Cast · wait · hook · fight · reel. Best played on iPhone in landscape.</p>
+          <div class="col">
+            <button class="btn primary big" data-id="startMotion">PLAY WITH MOTION</button>
+            <button class="btn big" data-id="startTouch">PLAY WITH TOUCH</button>
+          </div>
+          <p class="small">Keyboard: ←/→ (↑/↓) aim &amp; counter · Space cast / hook · hold E reel · C recalibrate · Esc pause</p>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="pauseOv">
+        <div class="panel"><h2>Paused</h2>
+          <div class="col">
+            <button class="btn primary big" data-id="resume">RESUME</button>
+            <button class="btn" data-id="pauseCal">RECALIBRATE MOTION</button>
+            <button class="btn" data-id="pauseSet">SETTINGS</button>
+          </div></div>
+      </div>
+
+      <div class="overlay hidden" data-id="settingsOv">
+        <div class="panel"><h2>Settings</h2>
+          <label class="field">Motion sensitivity <b data-id="sensVal"></b>
+            <input type="range" min="0.5" max="2" step="0.1" data-id="sens" /></label>
+          <label class="check"><input type="checkbox" data-id="invH" /> Flip left / right</label>
+          <label class="check"><input type="checkbox" data-id="invV" /> Flip forward / back</label>
+          <label class="check"><input type="checkbox" data-id="sound" /> Sound</label>
+          <div class="row">
+            <button class="btn" data-id="setRecal">RECALIBRATE</button>
+            <button class="btn" data-id="setMotion">ENABLE MOTION</button>
+          </div>
+          <p class="small" data-id="setDbg"></p>
+          <button class="btn primary" data-id="setClose">DONE</button>
+        </div>
+      </div>
+
+      <div class="overlay rotate hidden" data-id="rotate"><div class="panel"><div class="phone">📱</div><h2>Rotate your phone</h2><p>Fishing is played in landscape.</p></div></div>
+      <div class="toast hidden" data-id="toast"></div>
+      <pre class="debug hidden" data-id="debug"></pre>`;
+    this.root.appendChild(el);
+    this.el = el;
+  }
+
+  private bind(): void {
+    const app = this.app;
+    const click = (id: string, fn: () => void): void => {
+      $(this.el, id).addEventListener('click', (e) => {
+        e.preventDefault();
+        app.audio.unlock();
+        fn();
+      });
+    };
+
+    click('startMotion', () => {
+      this.show('start', false);
+      void app.startGame(true);
+    });
+    click('startTouch', () => {
+      this.show('start', false);
+      void app.startGame(false);
+    });
+    click('btnPause', () => (app.paused ? app.resume() : app.started && app.mode === 'fishing' && app.pause()));
+    click('sail', () => this.openDestinations());
+    click('destClose', () => this.closeDestinations());
+    click('openLog', () => this.openLog());
+    click('marketClose', () => this.closeOv('marketOv'));
+    click('gearClose', () => this.closeOv('gearOv'));
+    click('sellAll', () => {
+      const earned = app.sellAll();
+      if (earned > 0) this.toast(`Sold your catch for ${earned} coins!`, 2600);
+      this.renderMarket();
+      this.refreshHold();
+    });
+    click('gearBuy', () => {
+      if (app.buyGear()) this.toast(`Bought the ${app.progress.gear.name}!`, 2800);
+      this.renderGear();
+      this.refreshHold();
+    });
+    click('logClose', () => this.closeLog());
+    click('btnHarbour', () => {
+      if (app.session.state === 'IDLE' || app.session.state === 'AIMING' || app.session.state === 'WAITING_FOR_BITE') app.travelToHarbour();
+    });
+    click('resume', () => app.resume());
+    click('pauseCal', () => {
+      app.resume();
+      app.recalibrate();
+    });
+    click('pauseSet', () => this.openSettings());
+    click('btnSettings', () => {
+      if (app.started && !app.paused && app.mode === 'fishing') app.pause();
+      this.openSettings();
+    });
+    click('setClose', () => this.closeSettings());
+    click('setRecal', () => app.recalibrate());
+    click('setMotion', () => {
+      if (app.motion.active || app.motion.status === 'WAITING_FOR_DATA') {
+        app.disableMotion();
+        app.updateSettings({ motionEnabled: false });
+      } else {
+        app.updateSettings({ motionEnabled: true });
+        void app.enableMotion().then((s) => {
+          if (s === 'ACTIVE' || s === 'WAITING_FOR_DATA') this.openCalibration(() => this.show('settingsOv', true), true);
+        });
+      }
+      this.refreshSettings();
+    });
+    click('again', () => {
+      app.session.fishAgain();
+    });
+
+    const sens = $<HTMLInputElement>(this.el, 'sens');
+    sens.addEventListener('input', () => {
+      app.updateSettings({ sensitivity: Number(sens.value) });
+      this.refreshSettings();
+    });
+    $<HTMLInputElement>(this.el, 'invH').addEventListener('change', (e) => app.updateSettings({ invertHorizontal: (e.target as HTMLInputElement).checked }));
+    $<HTMLInputElement>(this.el, 'invV').addEventListener('change', (e) => app.updateSettings({ invertVertical: (e.target as HTMLInputElement).checked }));
+    $<HTMLInputElement>(this.el, 'sound').addEventListener('change', (e) => {
+      app.updateSettings({ soundOn: (e.target as HTMLInputElement).checked });
+    });
+
+    // main action button – behaviour depends on the state
+    const main = $(this.el, 'main');
+    const tap = (e: Event): void => {
+      e.preventDefault();
+      app.audio.unlock();
+      const st = app.session.state;
+      if (st === 'IDLE' || st === 'AIMING') app.touch.triggerCast();
+      else if (st === 'BITE_DETECTED') app.touch.triggerHook();
+      else if (st === 'WAITING_FOR_BITE') app.session.cancel();
+    };
+    main.addEventListener('pointerdown', (e) => {
+      if (app.session.state === 'FISH_FIGHT') {
+        e.preventDefault();
+        main.setPointerCapture(e.pointerId);
+        main.classList.add('held');
+        app.touch.press('reel');
+      } else tap(e);
+    });
+    const releaseReel = (): void => {
+      main.classList.remove('held');
+      app.touch.release('reel');
+    };
+    main.addEventListener('pointerup', releaseReel);
+    main.addEventListener('pointercancel', releaseReel);
+    main.addEventListener('lostpointercapture', releaseReel);
+
+    // hold-to-steer pads
+    this.el.querySelectorAll<HTMLButtonElement>('[data-hold]').forEach((b) => {
+      const name = b.dataset.hold as TouchButton;
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        app.audio.unlock();
+        b.setPointerCapture(e.pointerId);
+        b.classList.add('held');
+        app.touch.press(name);
+      });
+      const up = (): void => {
+        b.classList.remove('held');
+        app.touch.release(name);
+      };
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+      b.addEventListener('lostpointercapture', up);
+    });
+
+    // keep the page from scrolling / zooming / long-press menus
+    this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    this.portraitMq.addEventListener?.('change', () => this.app.touch.releaseAll());
+
+    if (this.app.flags.debug) $(this.el, 'debug').classList.remove('hidden');
+  }
+
+  // ------------------------------------------------------------------ menus
+  private show(id: string, on: boolean): void {
+    const e = $(this.el, id);
+    const was = !e.classList.contains('hidden');
+    e.classList.toggle('hidden', !on);
+    if (on && !was) this.modal++;
+    if (!on && was) this.modal = Math.max(0, this.modal - 1);
+  }
+
+  showPause(on: boolean): void {
+    this.show('pauseOv', on);
+    if (!on) this.show('settingsOv', false);
+  }
+
+  openSettings(): void {
+    this.show('pauseOv', false);
+    this.refreshSettings();
+    this.show('settingsOv', true);
+  }
+
+  private closeSettings(): void {
+    this.show('settingsOv', false);
+    if (this.app.paused) this.show('pauseOv', true);
+  }
+
+  private refreshSettings(): void {
+    const s = this.app.settings;
+    $<HTMLInputElement>(this.el, 'sens').value = String(s.sensitivity);
+    $(this.el, 'sensVal').textContent = s.sensitivity.toFixed(1) + '×';
+    $<HTMLInputElement>(this.el, 'invH').checked = s.invertHorizontal;
+    $<HTMLInputElement>(this.el, 'invV').checked = s.invertVertical;
+    $<HTMLInputElement>(this.el, 'sound').checked = s.soundOn;
+    const m = this.app.motion;
+    $(this.el, 'setMotion').textContent = m.active || m.status === 'WAITING_FOR_DATA' ? 'DISABLE MOTION' : 'ENABLE MOTION';
+    const d = m.processor.debug();
+    $(this.el, 'setDbg').textContent = `sensors: ${m.status} · screen ${d.angle}° · calibrated: ${d.calibrated ? 'yes' : 'auto'}`;
+  }
+
+  openCalibration(done: () => void, fromSettings = false): void {
+    if (fromSettings) this.show('settingsOv', false);
+    this.cal.show(() => {
+      done();
+    });
+  }
+
+  onReady(): void {
+    $(this.el, 'start').classList.remove('hidden');
+    this.modal = 1; // start screen blocks until play begins
+  }
+
+  onStarted(): void {
+    this.modal = 0;
+    this.show('start', false);
+    this.modal = 0;
+  }
+
+  onMotionStatus(s: MotionStatus): void {
+    const chip = $(this.el, 'motionChip');
+    chip.textContent = s === 'ACTIVE' ? 'MOTION' : s === 'WAITING_FOR_DATA' ? 'MOTION…' : s === 'DENIED' ? 'MOTION DENIED' : 'TOUCH';
+    chip.classList.toggle('on', s === 'ACTIVE');
+    if (!this.cal.open && this.modal === 0) this.refreshSettings();
+  }
+
+  toast(msg: string, ms = 3200): void {
+    const t = $(this.el, 'toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => t.classList.add('hidden'), ms);
+  }
+
+  // ------------------------------------------------------------------ per-frame
+  private set(key: string, val: string, apply: () => void): void {
+    if (this.last[key] === val) return;
+    this.last[key] = val;
+    apply();
+  }
+
+  private cls(id: string, name: string, on: boolean): void {
+    const e = $(this.el, id);
+    if (e.classList.contains(name) !== on) e.classList.toggle(name, on);
+  }
+
+  update(s: SessionSnapshot): void {
+    this.snap = s;
+    const st = s.state;
+    const portrait = this.isPortrait();
+    this.cls('rotate', 'hidden', !portrait);
+
+    // status line
+    let [title, hint] = STATUS[st];
+    if (st === 'HOOKING') title = s.hookQuality === 'PERFECT' ? 'PERFECT HOOK!' : 'Good hook!';
+    if (st === 'FISH_ESCAPED' && s.escapeReason) {
+      title = 'It got away';
+      hint = '';
+    }
+    this.set('status', title + hint, () => {
+      $(this.el, 'status').textContent = title;
+      $(this.el, 'hint').textContent = hint;
+    });
+
+    // HUD gauges (fight + hook-set beat)
+    const fight = st === 'FISH_FIGHT';
+    this.cls('hud', 'hidden', !fight);
+    this.cls('pull', 'hidden', !fight);
+    if (fight) {
+      const pct = (v: number): string => `${Math.max(0, Math.min(100, v)).toFixed(1)}%`;
+      const t = $(this.el, 'gTension');
+      t.style.width = pct(s.tension);
+      t.dataset.zone = s.tensionZone;
+      $(this.el, 'nTension').style.left = pct(s.tension);
+      $(this.el, 'gStamina').style.width = pct(s.fishStamina);
+      $(this.el, 'gDistance').style.width = pct(100 - s.fishDistance);
+      this.cls('hud', 'danger', s.tensionZone === 'DANGER');
+      // pull meter: red = where the fish pulls, white = where you are tilting
+      $(this.el, 'pullFish').style.left = `${50 + s.fishPull * 48}%`;
+      $(this.el, 'pullYou').style.left = `${50 + this.lastInput * 48}%`;
+      const good = s.counterQuality > 0.5 && Math.abs(s.fishPull) > 0.12;
+      this.cls('pull', 'good', good);
+      const tip = Math.abs(s.fishPull) < 0.12 ? 'Calm — reel!' : s.fishPull > 0 ? 'Fish pulls RIGHT → tilt LEFT' : 'Fish pulls LEFT → tilt RIGHT';
+      this.set('pullTip', tip, () => ($(this.el, 'pullTip').textContent = tip));
+    }
+
+    this.cls('btnHarbour', 'hidden', !(st === 'IDLE' || st === 'AIMING' || st === 'WAITING_FOR_BITE'));
+
+    // bite prompt
+    const bite = st === 'BITE_DETECTED';
+    this.cls('prompt', 'hidden', !bite);
+    if (bite) $(this.el, 'promptBar').style.width = `${(s.biteWindowLeft * 100).toFixed(1)}%`;
+
+    // hook quality banner
+    const showBanner = st === 'HOOKING' && !!s.hookQuality;
+    this.cls('banner', 'hidden', !showBanner);
+    if (showBanner) {
+      const txt = s.hookQuality === 'PERFECT' ? 'PERFECT!' : 'GOOD!';
+      this.set('banner', txt, () => {
+        const b = $(this.el, 'banner');
+        b.textContent = txt;
+        b.dataset.q = s.hookQuality ?? '';
+      });
+    }
+
+    // controls: which pads + what the main button does
+    const aiming = st === 'IDLE' || st === 'AIMING';
+    this.el.querySelector('[data-hold="up"]')!.classList.toggle('hidden', !aiming);
+    this.el.querySelector('[data-hold="down"]')!.classList.toggle('hidden', !aiming);
+    const padsVisible = aiming || fight;
+    $(this.el, 'cl').classList.toggle('hidden', !padsVisible);
+    this.el.querySelectorAll('[data-hold="left"],[data-hold="right"]').forEach((b) => b.classList.toggle('counter', fight));
+    const main = $<HTMLButtonElement>(this.el, 'main');
+    const label =
+      aiming ? 'CAST' : st === 'WAITING_FOR_BITE' ? 'REEL IN' : st === 'BITE_DETECTED' || st === 'HOOKING' ? 'HOOK!' : fight ? 'HOLD TO REEL' : st === 'CASTING' ? '…' : '';
+    this.set('main', label, () => {
+      main.textContent = label;
+      main.classList.toggle('hook', label === 'HOOK!');
+      main.classList.toggle('reel', label === 'HOLD TO REEL');
+      main.classList.toggle('small', label === 'REEL IN');
+    });
+    const showMain = label !== '' && st !== 'CAUGHT' && st !== 'FISH_ESCAPED';
+    $(this.el, 'cr').classList.toggle('hidden', !showMain);
+    main.disabled = st === 'CASTING' || st === 'HOOKING';
+
+    // result card
+    const done = st === 'CAUGHT' || st === 'FISH_ESCAPED';
+    this.cls('result', 'hidden', !done);
+    if (done) {
+      const key = st + (s.lastCatch?.weightKg ?? '') + (s.lastCatch?.speciesId ?? '') + (s.escapeReason ?? '') + this.app.lastCatchIsNew;
+      this.set('result', key, () => this.renderResult(s));
+      ($(this.el, 'again') as HTMLButtonElement).disabled = !s.resultReady;
+    }
+
+    // debug HUD
+    if (this.app.flags.debug) {
+      const d = this.app.motion.processor.debug();
+      const m = this.app.motion.peek();
+      $(this.el, 'debug').textContent =
+        `state ${st}  t=${s.timeInState.toFixed(1)}\nsensors ${this.app.motion.status}  angle ${d.angle}\nroll ${d.roll.toFixed(1)}  pitch ${d.pitch.toFixed(1)}\nH ${m.horizontal.toFixed(2)} V ${m.vertical.toFixed(2)} w ${m.angularVelocity.toFixed(0)}\n` +
+        `tension ${s.tension.toFixed(0)} stam ${s.fishStamina.toFixed(0)} dist ${s.fishDistance.toFixed(0)} pull ${s.fishPull.toFixed(2)}`;
+    }
+  }
+
+  /** latest merged horizontal input, recorded by the app for the pull meter */
+  lastInput = 0;
+
+  private renderResult(s: SessionSnapshot): void {
+    const img = $<HTMLImageElement>(this.el, 'resImg');
+    if (s.state === 'CAUGHT' && s.lastCatch) {
+      const c = s.lastCatch;
+      const aberrant = !!c.aberration;
+      $(this.el, 'resTitle').textContent = aberrant ? 'ABERRANT CATCH!' : 'CAUGHT!';
+      $(this.el, 'resTitle').className = aberrant ? 'abr' : 'win';
+      $(this.el, 'resNew').classList.toggle('hidden', !(aberrant && this.app.lastCatchIsNew));
+      const tr = $(this.el, 'resTrait');
+      tr.textContent = c.aberration?.trait ?? '';
+      tr.classList.toggle('hidden', !aberrant);
+      $(this.el, 'card').classList.toggle('aberrant', aberrant);
+      img.src = spriteUrlFromKey(c.spriteKey);
+      img.classList.remove('hidden');
+      $(this.el, 'resName').textContent = c.speciesName;
+      $(this.el, 'resLine').textContent = `${c.weightKg.toFixed(2)} kg · worth ${this.app.lastCatchValue} coins`;
+      const n = this.app.session.caughtThisSession.length;
+      const stars = c.tier ? '★'.repeat(c.tier) + '☆'.repeat(5 - c.tier) : '';
+      const bits = [c.hookQuality === 'PERFECT' ? 'Perfect hook' : '', c.rarity && c.rarity !== 'ABERRANT' ? c.rarity[0] + c.rarity.slice(1).toLowerCase() : '', stars ? `Difficulty ${stars}` : '', `${n} caught this session`];
+      $(this.el, 'resSmall').textContent = bits.filter(Boolean).join(' · ');
+    } else {
+      $(this.el, 'resTitle').textContent = 'IT GOT AWAY';
+      $(this.el, 'resTitle').className = 'lose';
+      $(this.el, 'resNew').classList.add('hidden');
+      $(this.el, 'resTrait').classList.add('hidden');
+      $(this.el, 'card').classList.remove('aberrant');
+      img.classList.add('hidden');
+      $(this.el, 'resName').textContent = '';
+      $(this.el, 'resLine').textContent = s.escapeReason ? ESCAPE_TEXT[s.escapeReason] : '';
+      $(this.el, 'resSmall').textContent = 'No harm done — try again!';
+    }
+  }
+
+  // ------------------------------------------------------------------ harbour / destinations
+  private hideFishingChrome(): void {
+    for (const id of ['hud', 'pull', 'prompt', 'banner', 'cl', 'cr', 'result']) $(this.el, id).classList.add('hidden');
+  }
+
+  onEnterHarbour(): void {
+    this.hideFishingChrome();
+    for (const id of ['btnHarbour', 'btnPause', 'locChip']) $(this.el, id).classList.add('hidden');
+    for (const id of ['coinChip', 'gearChip']) $(this.el, id).classList.remove('hidden');
+    $(this.el, 'harbourBar').classList.remove('hidden');
+    this.last = {};
+    $(this.el, 'status').textContent = 'Harbour';
+    $(this.el, 'hint').textContent = 'Tap the boat or SET SAIL to pick a fishing spot';
+    this.refreshHold();
+  }
+
+  onEnterFishing(loc: LocationDef): void {
+    $(this.el, 'harbourBar').classList.add('hidden');
+    for (const id of ['coinChip', 'gearChip']) $(this.el, id).classList.add('hidden');
+    $(this.el, 'btnPause').classList.remove('hidden');
+    const chip = $(this.el, 'locChip');
+    chip.textContent = loc.name;
+    chip.classList.remove('hidden');
+    this.last = {};
+    this.modal = Math.max(0, this.modal - (this.dest ? 1 : 0));
+    this.dest = false;
+    $(this.el, 'destOv').classList.add('hidden');
+  }
+
+  private refreshHold(): void {
+    const p = this.app.progress;
+    const weird = p.hold.filter((h) => h.aberrant).length;
+    $(this.el, 'hold').textContent = p.hold.length === 0 ? 'Fish hold: empty' : `Fish hold: ${p.hold.length} fish · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
+    $(this.el, 'logCount').textContent = `${this.app.codex.count}/${this.app.codex.total}`;
+    $(this.el, 'coinChip').textContent = `🪙 ${p.coins}`;
+    $(this.el, 'gearChip').textContent = `🎣 ${p.gear.name}`;
+  }
+
+  /** a tap on a harbour hotspot */
+  harbourTap(spot: HarbourSpot): void {
+    if (!this.app.started || this.blocking) return;
+    if (spot === 'boat' || spot === 'sign') this.openDestinations();
+    else if (spot === 'fishMarket') this.openMarket();
+    else if (spot === 'gearShop') this.openGear();
+    else this.toast(`${SPOT_NAMES[spot] ?? 'This building'} — coming soon!`, 2200);
+  }
+
+  private dest = false;
+  private destBuilt = false;
+
+  openDestinations(): void {
+    if (this.dest || !this.app.started) return;
+    this.buildDestinations(); // rebuilt each time: lock states change as you fish and shop
+    this.dest = true;
+    $(this.el, 'destOv').classList.remove('hidden');
+    this.modal++;
+  }
+
+  private closeDestinations(): void {
+    if (!this.dest) return;
+    this.dest = false;
+    $(this.el, 'destOv').classList.add('hidden');
+    this.modal = Math.max(0, this.modal - 1);
+  }
+
+  private buildDestinations(): void {
+    this.destBuilt = true;
+    const grid = $(this.el, 'destGrid');
+    grid.innerHTML = '';
+    for (const loc of LOCATIONS) {
+      const card = document.createElement('div');
+      card.className = 'dest-card';
+      const chips = loc.species
+        .map((s) => {
+          const r = rarityOf(loc, s.id);
+          return `<span class="sp ${r.toLowerCase()}" title="${r.toLowerCase()}">${SPECIES[s.id].name}</span>`;
+        })
+        .join('');
+      const st = this.app.progress.unlockStatus(loc);
+      const need = gearOf(loc.unlock.gear);
+      const req = st.unlocked
+        ? ''
+        : `<span class="req">🔒 Catch ${st.fishNeed} fish (${Math.min(st.fishHave, st.fishNeed)}/${st.fishNeed}) <b>or</b> own the ${need.name} (rod level ${st.gearNeed}; you have ${st.gearHave})</span>`;
+      card.classList.toggle('locked', !st.unlocked);
+      card.innerHTML = `
+        <div class="thumbwrap"><img class="thumb" src="${scenePreviewUrl(loc.id)}" alt="" />${st.unlocked ? '' : '<div class="lock">🔒</div>'}</div>
+        <div class="dest-body">
+          <b>${loc.name} <span class="stage ${loc.stage.toLowerCase()}">${STAGE_LABEL[loc.stage]}</span></b><span class="tag">${loc.tagline}</span>
+          <span class="meta">${loc.timeOfDay} · bite wait ${loc.biteDelay[0]}–${loc.biteDelay[1]} s · ☠ aberrations ${Math.round(loc.aberrantChance * 100)}%</span>
+          <div class="chips">${chips}</div>
+          ${req}
+          <button class="btn primary" data-sail="${loc.id}" ${st.unlocked ? '' : 'disabled'}>${st.unlocked ? 'FISH HERE' : 'LOCKED'}</button>
+        </div>`;
+      grid.appendChild(card);
+    }
+    grid.querySelectorAll<HTMLButtonElement>('[data-sail]').forEach((b) =>
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.app.audio.unlock();
+        const id = b.dataset.sail as string;
+        this.closeDestinations();
+        this.app.travelToLocation(id);
+      }),
+    );
+  }
+
+  // ------------------------------------------------------------------ fish market + gear shop
+  private openSet = new Set<string>();
+
+  private openOv(id: string): void {
+    if (this.openSet.has(id) || !this.app.started) return;
+    this.openSet.add(id);
+    $(this.el, id).classList.remove('hidden');
+    this.modal++;
+  }
+
+  private closeOv(id: string): void {
+    if (!this.openSet.delete(id)) return;
+    $(this.el, id).classList.add('hidden');
+    this.modal = Math.max(0, this.modal - 1);
+    this.refreshHold();
+  }
+
+  openMarket(): void {
+    this.renderMarket();
+    this.openOv('marketOv');
+  }
+
+  private renderMarket(): void {
+    const p = this.app.progress;
+    $(this.el, 'marketCoins').textContent = `— you have ${p.coins} coins`;
+    const list = $(this.el, 'holdList');
+    list.innerHTML = '';
+    if (p.hold.length === 0) list.innerHTML = '<p class="small">Your hold is empty. Go catch something!</p>';
+    for (const h of p.hold) {
+      const row = document.createElement('div');
+      row.className = `hold-row${h.aberrant ? ' weird' : ''}`;
+      row.innerHTML = `<img src="${spriteUrlFromKey(h.spriteKey)}" alt="" /><b>${h.name}</b><span>${h.weightKg.toFixed(2)} kg</span><span class="val">${h.value} 🪙</span>`;
+      list.appendChild(row);
+    }
+    $(this.el, 'marketTotal').textContent = p.hold.length ? `Total: ${p.holdValue} coins` : '';
+    ($(this.el, 'sellAll') as HTMLButtonElement).disabled = p.hold.length === 0;
+  }
+
+  openGear(): void {
+    this.renderGear();
+    this.openOv('gearOv');
+  }
+
+  private renderGear(): void {
+    const p = this.app.progress;
+    $(this.el, 'gearCoins').textContent = `— you have ${p.coins} coins`;
+    const list = $(this.el, 'gearList');
+    list.innerHTML = '';
+    for (const g of GEAR) {
+      const owned = g.level <= p.gearLevel;
+      const next = g.level === p.gearLevel + 1;
+      const opens = LOCATIONS.filter((l) => l.unlock.gear === g.level).map((l) => l.name);
+      const card = document.createElement('div');
+      card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
+      card.innerHTML = `<b>${g.name}</b><span class="tag">Level ${g.level}${g.level === p.gearLevel ? ' · EQUIPPED' : owned ? ' · owned' : ` · ${g.cost} 🪙`}</span>
+        <span class="meta">Reels ${Math.round((g.reelSpeed - 1) * 100)}% faster · ${Math.round((1 - g.tension) * 100)}% less line strain</span>
+        <span class="meta">${g.blurb}</span>
+        ${opens.length ? `<span class="unlocks">Opens: ${opens.join(', ')}</span>` : ''}`;
+      list.appendChild(card);
+    }
+    const buy = $<HTMLButtonElement>(this.el, 'gearBuy');
+    const n = p.nextGear;
+    buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'FULLY UPGRADED';
+    buy.disabled = !n || !p.canBuyNext();
+  }
+
+  // ------------------------------------------------------------------ aberration log
+  private log = false;
+
+  openLog(): void {
+    if (this.log || !this.app.started) return;
+    this.buildLog();
+    this.log = true;
+    $(this.el, 'logOv').classList.remove('hidden');
+    this.modal++;
+  }
+
+  private closeLog(): void {
+    if (!this.log) return;
+    this.log = false;
+    $(this.el, 'logOv').classList.add('hidden');
+    this.modal = Math.max(0, this.modal - 1);
+    this.refreshHold();
+  }
+
+  private buildLog(): void {
+    const codex = this.app.codex;
+    $(this.el, 'logSummary').textContent = `— ${codex.count} / ${codex.total} found`;
+    const grid = $(this.el, 'logGrid');
+    grid.innerHTML = '';
+    for (const a of ABERRATIONS) {
+      const key = aberrationKey(a);
+      const known = codex.has(key);
+      const base = SPECIES[a.speciesId];
+      const card = document.createElement('div');
+      card.className = `log-card ${known ? 'found' : 'locked'}`;
+      card.innerHTML = `<img src="${aberrantSpriteUrl(key)}" alt="" />
+        <b>${known ? a.name : '???'}</b>
+        <span class="tag">${base.name} aberration</span>
+        <span class="trait">${known ? a.trait : 'Not yet caught'}</span>`;
+      grid.appendChild(card);
+    }
+  }
+
+  get currentSnapshot(): SessionSnapshot | null {
+    return this.snap;
+  }
+}

@@ -104,3 +104,41 @@ jobs:
             git commit -q -m "docs: refresh README screenshot gallery [skip ci]"
             git push -q origin HEAD:main
           fi
+
+  # Publishes the production build to GitHub Pages (https://<user>.github.io/<repo>/ - HTTPS, which iOS needs for the motion
+  # sensors). Only for main; pull requests just build and test. One-time setup: Settings > Pages > Source = "GitHub Actions".
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+      - name: Build for the Pages URL
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

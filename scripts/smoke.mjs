@@ -41,14 +41,59 @@ const check = (cond, msg) => {
 };
 
 try {
-  await page.goto(`${BASE}/?fast=1&debug=1&seed=7&unlockall=1`); // unlockall: the smoke test visits every location
+  const mode = () => page.evaluate(() => window.__fishing.app.mode);
+  const app = (fn, arg) => page.evaluate(fn, arg);
+  const startGame = async () => {
+    await page.waitForSelector('[data-id="startTouch"]');
+    await page.waitForTimeout(500);
+    await page.tap('[data-id="startTouch"]');
+    await until(async () => (await page.evaluate(() => window.__fishing.app.started)) === true, 5000, 'game start');
+    await until(async () => (await mode()) === 'harbour', 5000, 'harbour scene');
+  };
+
+  // ---- phase 0: progression WITHOUT the unlockall cheat - locks, selling, buying a rod, the unlock that follows ----
+  await page.goto(BASE + '/');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${BASE}/?fast=1&debug=1&seed=7&coins=250`); // 250 coins = exactly the Fiberglass Rod
+  await startGame();
+  await page.tap('[data-id="sail"]');
+  await page.waitForSelector('.dest-card', { state: 'visible' });
+  check((await page.locator('.dest-card.locked').count()) === 7, 'a fresh player sees 7 of the 8 locations locked');
+  check(await page.locator('[data-sail="atlantis"]').isDisabled(), 'the locked location\'s button is disabled');
+  await shot('02c-locked-destinations');
+  await app(() => window.__fishing.app.travelToLocation('atlantis')); // even bypassing the button, sailing is refused
+  await page.waitForTimeout(700);
+  check((await mode()) === 'harbour', 'sailing to a locked location is refused');
+  check(/locked/i.test(await page.locator('[data-id="toast"]').textContent()), 'the refusal says why');
+  await page.tap('[data-id="destClose"]');
+
+  await app(() => window.__fishing.app.progress.recordCatch({ speciesId: 'tilapia', speciesName: 'Tilapia', weightKg: 1.2, hookQuality: 'GOOD', spriteKey: 'fish-tilapia', tier: 1, rarity: 'COMMON' }));
+  await app(() => window.__fishing.app.ui.openMarket());
+  await page.waitForSelector('[data-id="sellAll"]', { state: 'visible' });
+  const coinsBefore = await app(() => window.__fishing.app.progress.coins);
+  await page.locator('[data-id="sellAll"]').tap({ force: true });
+  check((await app(() => window.__fishing.app.progress.coins)) > coinsBefore, 'selling the hold pays coins');
+  await page.tap('[data-id="marketClose"]');
+
+  await app(() => window.__fishing.app.ui.openGear());
+  await page.waitForSelector('[data-id="gearBuy"]', { state: 'visible' });
+  await shot('02d-gear-shop');
+  await page.locator('[data-id="gearBuy"]').tap({ force: true });
+  check((await app(() => window.__fishing.app.progress.gearLevel)) === 2, 'buying the Fiberglass Rod works');
+  await page.tap('[data-id="gearClose"]');
+  await page.tap('[data-id="sail"]');
+  await page.waitForSelector('.dest-card', { state: 'visible' });
+  check((await page.locator('.dest-card.locked').count()) === 6, 'the new rod unlocked Driftwood Bay');
+  check(await page.locator('[data-sail="driftwood"]').isEnabled(), 'its FISH HERE button is now enabled');
+  await page.tap('[data-id="destClose"]');
+
+  // ---- main playthrough, with every location open ----
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${BASE}/?fast=1&debug=1&seed=7&unlockall=1`); // unlockall: the rest of the test visits every location
   await page.waitForSelector('[data-id="startTouch"]');
   await page.waitForTimeout(800);
   await shot('01-start');
-  await page.tap('[data-id="startTouch"]');
-  await until(async () => (await page.evaluate(() => window.__fishing.app.started)) === true, 5000, 'game start');
-  const mode = () => page.evaluate(() => window.__fishing.app.mode);
-  await until(async () => (await mode()) === 'harbour', 5000, 'harbour scene');
+  await startGame();
   check(true, 'game starts in the harbour');
   await page.waitForTimeout(600);
   await shot('02-harbour');
@@ -138,7 +183,7 @@ try {
     check(c.speciesName.length > 0 && c.weightKg > 0, `caught ${c.speciesName} ${c.weightKg}kg`);
   }
   await page.waitForTimeout(700);
-  await page.tap('[data-id="again"]');
+  await page.locator('[data-id="again"]').tap({ force: true });
   await until(async () => (await state()) === 'IDLE', 2000, 'FISH AGAIN → IDLE');
   check(true, 'FISH AGAIN returns to IDLE and a new cast can begin');
   await page.keyboard.press('Space');

@@ -1,7 +1,7 @@
 import { BitingSystem, DEFAULT_BITE, type BiteConfig } from './BitingSystem';
 import { CastingSystem, DEFAULT_CAST, defaultAim, type CastConfig } from './CastingSystem';
 import { DEFAULT_SPECIES, type FishSpecies } from './fishData';
-import { NO_GEAR, type GearStats } from './progression';
+import { castDistanceM, NO_GEAR, type GearStats } from './progression';
 import { pickCatch, rarityOf, type LocationDef } from './locations';
 import { FishFightSystem, DEFAULT_FIGHT, type FightConfig, type TensionZone } from './FishFightSystem';
 import type { BehaviourPhase } from './FishBehaviour';
@@ -61,6 +61,10 @@ export interface SessionSnapshot {
   tension: number;
   fishStamina: number;
   fishDistance: number;
+  /** metres from the rod to where the cast landed (fishDistance 100 = this far out) */
+  castDistanceM: number;
+  /** metres a full-power cast reaches with the equipped rod */
+  reachM: number;
   tensionZone: TensionZone;
   fishPull: number;
   counterQuality: number;
@@ -307,6 +311,8 @@ export class FishingSession {
       tension: f.state.tension,
       fishStamina: f.state.fishStamina,
       fishDistance: f.state.fishDistance,
+      castDistanceM: castDistanceM(this.aim.power, this.gear.reachM),
+      reachM: this.gear.reachM,
       tensionZone: f.zone(),
       fishPull: f.pull,
       counterQuality: f.counterQuality,

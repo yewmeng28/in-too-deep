@@ -12,17 +12,19 @@ export interface GearLevel {
   reelSpeed: number;
   /** <1 = the line takes less strain from pulls and from reeling */
   tension: number;
+  /** how far (metres) the rod can cast at full power */
+  reachM: number;
   blurb: string;
 }
 
 export const GEAR: readonly GearLevel[] = [
-  { level: 1, name: 'Beginner Rod', cost: 0, reelSpeed: 1, tension: 1, blurb: 'A plain rod and a thin line.' },
-  { level: 2, name: 'Fiberglass Rod', cost: 250, reelSpeed: 1.1, tension: 0.93, blurb: 'Springier, with a sturdier line.' },
-  { level: 3, name: 'Carbon Rod', cost: 900, reelSpeed: 1.2, tension: 0.86, blurb: 'Light, stiff and strong.' },
-  { level: 4, name: 'Titanium Rod', cost: 1750, reelSpeed: 1.3, tension: 0.8, blurb: 'Takes cold and punishment without flexing.' },
-  { level: 5, name: 'Deep-Sea Rod', cost: 8500, reelSpeed: 1.4, tension: 0.74, blurb: 'Built for big, heavy fish.' },
-  { level: 6, name: 'Obsidian Rod', cost: 15000, reelSpeed: 1.5, tension: 0.68, blurb: 'Volcanic glass: nothing burns it through.' },
-  { level: 7, name: 'Atlantean Rod', cost: 37000, reelSpeed: 1.6, tension: 0.62, blurb: 'Forged from the drowned city\'s own gold.' },
+  { level: 1, name: 'Beginner Rod', cost: 0, reelSpeed: 1, tension: 1, reachM: 30, blurb: 'A plain rod and a thin line.' },
+  { level: 2, name: 'Fiberglass Rod', cost: 250, reelSpeed: 1.1, tension: 0.93, reachM: 40, blurb: 'Springier, with a sturdier line.' },
+  { level: 3, name: 'Carbon Rod', cost: 900, reelSpeed: 1.2, tension: 0.86, reachM: 52, blurb: 'Light, stiff and strong.' },
+  { level: 4, name: 'Titanium Rod', cost: 1750, reelSpeed: 1.3, tension: 0.8, reachM: 66, blurb: 'Takes cold and punishment without flexing.' },
+  { level: 5, name: 'Deep-Sea Rod', cost: 8500, reelSpeed: 1.4, tension: 0.74, reachM: 84, blurb: 'Built for big, heavy fish.' },
+  { level: 6, name: 'Obsidian Rod', cost: 15000, reelSpeed: 1.5, tension: 0.68, reachM: 104, blurb: 'Volcanic glass: nothing burns it through.' },
+  { level: 7, name: 'Atlantean Rod', cost: 37000, reelSpeed: 1.6, tension: 0.62, reachM: 130, blurb: 'Forged from the drowned city\'s own gold.' },
 ];
 export const MAX_GEAR = GEAR.length;
 export const gearOf = (level: number): GearLevel => GEAR[Math.min(MAX_GEAR, Math.max(1, Math.round(level))) - 1];
@@ -31,12 +33,32 @@ export const gearOf = (level: number): GearLevel => GEAR[Math.min(MAX_GEAR, Math
 export interface GearStats {
   reelSpeed: number;
   tension: number;
+  /** metres the rod casts at full power */
+  reachM: number;
 }
 export const gearStats = (level: number): GearStats => {
   const g = gearOf(level);
-  return { reelSpeed: g.reelSpeed, tension: g.tension };
+  return { reelSpeed: g.reelSpeed, tension: g.tension, reachM: g.reachM };
 };
-export const NO_GEAR: GearStats = { reelSpeed: 1, tension: 1 };
+export const NO_GEAR: GearStats = { reelSpeed: 1, tension: 1, reachM: 30 };
+
+// ------------------------------------------------------------------ casting distance
+/** the shortest cast, metres (power 0) */
+export const MIN_CAST_M = 8;
+export const MIN_REACH_M = GEAR[0].reachM;
+export const MAX_REACH_M = GEAR[GEAR.length - 1].reachM;
+
+/** Metres a cast of this power (0..1) travels with a rod that reaches reachM at full power. */
+export function castDistanceM(power: number, reachM: number): number {
+  const p = Math.min(1, Math.max(0, power));
+  return Math.round(MIN_CAST_M + p * (reachM - MIN_CAST_M));
+}
+
+/** 0.45 (beginner rod) .. 1 (best rod): how much of the lake's depth a rod's full-power cast covers on screen. */
+export function reachFraction(reachM: number): number {
+  const t = Math.min(1, Math.max(0, (reachM - MIN_REACH_M) / (MAX_REACH_M - MIN_REACH_M)));
+  return 0.45 + 0.55 * t;
+}
 
 // ------------------------------------------------------------------ selling
 const TIER_BASE = [10, 30, 80, 200, 500];

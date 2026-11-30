@@ -352,3 +352,23 @@ describe('pacing: the two unlock routes stay comparable', () => {
     for (let i = 1; i < needs.length; i++) expect(needs[i] - needs[i - 1]).toBeLessThanOrEqual(1);
   });
 });
+
+import { castDistanceM, MIN_CAST_M, reachFraction } from '../src/core/progression';
+describe('casting distance', () => {
+  it('better rods reach strictly further', () => {
+    for (let i = 1; i < GEAR.length; i++) expect(GEAR[i].reachM).toBeGreaterThan(GEAR[i - 1].reachM);
+  });
+  it('a cast scales from the minimum to the rod\'s reach with power, clamped', () => {
+    expect(castDistanceM(0, 30)).toBe(MIN_CAST_M);
+    expect(castDistanceM(1, 30)).toBe(30);
+    expect(castDistanceM(1, 130)).toBe(130);
+    expect(castDistanceM(2, 30)).toBe(30);
+    expect(castDistanceM(-1, 30)).toBe(MIN_CAST_M);
+    expect(castDistanceM(0.5, 130)).toBeGreaterThan(castDistanceM(0.5, 30));
+  });
+  it('the on-screen reach grows with the rod, from 45% to 100%', () => {
+    expect(reachFraction(GEAR[0].reachM)).toBeCloseTo(0.45);
+    expect(reachFraction(GEAR[GEAR.length - 1].reachM)).toBeCloseTo(1);
+    expect(reachFraction(GEAR[3].reachM)).toBeGreaterThan(reachFraction(GEAR[1].reachM));
+  });
+});

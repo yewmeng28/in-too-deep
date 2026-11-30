@@ -2,7 +2,7 @@
 
 > Later work: see [PHASE3_HARBOUR_AND_LOCATIONS.md](PHASE3_HARBOUR_AND_LOCATIONS.md) – the game now opens in a harbour hub with four locations; the lake art moved to `src/assets/fishing/scenes/stillwater-*.png` and the test count is now 117.
 
-Status: **implemented; 101 unit tests pass (vitest 3.2.7); `tsc --noEmit` clean; `vite build` succeeds.**
+Status (as of Phase 2; the suite has grown since – run `npm test`): **implemented; 101 unit tests passed (vitest 3.2.7); `tsc --noEmit` clean; `vite build` succeeds.**
 **Not yet verified:** (1) the game has not been *seen running* – the headless-Chrome playthrough (`npm run smoke`) crashed on launch
 inside the authoring sandbox, so rendering, the Phaser scene and the DOM UI are untested at runtime; (2) nothing has been tested on a
 physical iPhone. Run the checks in [iPhone acceptance checklist](#iphone-acceptance-checklist) before calling this phase done.
@@ -128,7 +128,7 @@ tools/fishing/       pixel-art asset generator for the lake scene + Tilapia
 | `npm test` (vitest 3.2.7) | 8 files, **101 tests passed** – state machine (valid/invalid transitions), biting, hooking (early/late/good/perfect), fight (tension up/down, line break, stamina, retrieval, escape, timeout), full session loop, motion maths/calibration/gestures (simulated sensors, landscape 90°/270°), MotionController (permission granted/denied/unsupported/no-data, background reset), input merging + gesture gating |
 | `npm run typecheck` | clean |
 | `npm run build` | OK (`dist/`, ~1.5 MB JS, mostly Phaser) |
-| `npm run smoke` (headless Chrome, touch + keyboard playthrough, portrait overlay) | **not run** – Chrome aborted at launch in the sandbox. Run it yourself: `npm run build && npm run preview` then `SMOKE_URL=http://localhost:4173 npm run smoke` |
+| `npm run smoke` (headless Chrome, touch + keyboard playthrough, portrait overlay) | **not run** – Chrome aborted at launch in the sandbox. Run it yourself: `VITE_DEV_FLAGS=1 npm run build && npm run preview` then `SMOKE_URL=http://localhost:4173 npm run smoke` |
 | Physical iPhone | **not tested** |
 
 ## iPhone acceptance checklist

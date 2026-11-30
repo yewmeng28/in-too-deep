@@ -6,9 +6,7 @@ species. Still **out of scope** (shown as "coming soon" stubs where they would a
 equipment shop/upgrades, boat storage grid, boat travel mechanics, encyclopedia, missions, and the **aberrant fish system**
 (aberrant sub-species were added afterwards – see the section below).
 
-Status: **implemented, type-checked, 137 unit tests pass, production build OK. Never seen running** – the headless-Chrome smoke test
-could not be launched from the authoring sandbox, and nothing has been tried on a device. Treat the Phaser scenes/UI as unverified
-until you have run `npm run dev` (see "What to check first").
+Status: **implemented, type-checked, unit-tested (`npm test`), production build OK.** The headless-Chrome smoke test runs in CI (`.github/workflows/ci.yml`); there has been no hands-on or on-device playtest yet, so treat the Phaser scenes/UI as lightly verified.
 
 ## What was added
 
@@ -66,7 +64,7 @@ location = `<id>-{sky,clouds,far,near,water,shimmer[,fog],preview}.png` + an ent
 2. Tap the boat / the signpost / SET SAIL → destination picker with 4 cards and thumbnails. Tap a shop → "coming soon" toast.
 3. Sail to each location: fade, correct backdrop, drifting clouds (+ fog in the marsh, gulls in the bay), species sprite changes per cast.
 4. Leave with ⚓ (while idle / aiming / waiting), sail somewhere else, fish again – no stale rod/line/fish from the previous visit.
-5. `npm run build && npm run preview` then `SMOKE_URL=http://localhost:4173 npm run smoke` (updated to visit all four locations).
+5. `VITE_DEV_FLAGS=1 npm run build && npm run preview` then `SMOKE_URL=http://localhost:4173 npm run smoke` (updated to visit all four locations).
 
 ## Known limitations / ideas
 

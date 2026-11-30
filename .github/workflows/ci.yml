@@ -49,7 +49,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Build (with the test-only dev flags enabled)
+        env:
+          VITE_DEV_FLAGS: '1' # lets the smoke test use ?unlockall; the deployed build is made without it
+        run: npm run build
 
       - name: Serve the production build
         run: |

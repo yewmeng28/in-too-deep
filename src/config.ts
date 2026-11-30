@@ -24,9 +24,16 @@ export interface DevFlags {
   coins: number;
 }
 
-export function readDevFlags(search: string = typeof location === 'undefined' ? '' : location.search): DevFlags {
+/**
+ * Progression cheats (?unlockall, ?coins=N) work in `npm run dev` and in builds made with VITE_DEV_FLAGS=1 (the CI smoke test),
+ * but NOT in the production build that is deployed, so the live game cannot be unlocked from the URL.
+ * (?debug, ?fast and ?seed stay available everywhere: they help with on-device testing and are not progression cheats.)
+ */
+export const cheatsAllowed = (): boolean => !!(import.meta.env.DEV || import.meta.env.VITE_DEV_FLAGS);
+
+export function readDevFlags(search: string = typeof location === 'undefined' ? '' : location.search, allowCheats: boolean = cheatsAllowed()): DevFlags {
   const q = new URLSearchParams(search);
   const seed = q.get('seed');
   const coins = Number(q.get('coins'));
-  return { fast: q.has('fast'), debug: q.has('debug'), unlockAll: q.has('unlockall'), coins: Number.isFinite(coins) && coins > 0 ? Math.floor(coins) : 0, seed: seed !== null && seed !== '' && !Number.isNaN(Number(seed)) ? Number(seed) : null };
+  return { fast: q.has('fast'), debug: q.has('debug'), unlockAll: allowCheats && q.has('unlockall'), coins: allowCheats && Number.isFinite(coins) && coins > 0 ? Math.floor(coins) : 0, seed: seed !== null && seed !== '' && !Number.isNaN(Number(seed)) ? Number(seed) : null };
 }

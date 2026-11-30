@@ -3,7 +3,7 @@
  * Browser smoke test: drives the real game in headless Chrome through a whole fishing loop using
  * touch (pointer) events on the on-screen buttons, and saves screenshots to ./smoke-out/.
  *
- *   npm run build && npm run preview &   (or npm run dev)
+ *   VITE_DEV_FLAGS=1 npm run build && npm run preview &   (or npm run dev) - the flag enables ?unlockall, which is off in deployed builds
  *   SMOKE_URL=http://localhost:4173 npm run smoke
  *
  * Needs `playwright-core` and a local Google Chrome (channel: 'chrome') – no browser download.

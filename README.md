@@ -17,6 +17,12 @@ See [`docs/PHASE3_HARBOUR_AND_LOCATIONS.md`](docs/PHASE3_HARBOUR_AND_LOCATIONS.m
 [`docs/PHASE2_FISHING.md`](docs/PHASE2_FISHING.md) for architecture, controls, tuning and the iPhone test checklist,
 and [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) / [`docs/ASSET_SOURCES.md`](docs/ASSET_SOURCES.md) for art direction and asset licences.
 
+## Play it
+
+Every push to `main` that passes the checks is deployed to GitHub Pages: **https://yewmeng28.github.io/in-too-deep/** (HTTPS, so iPhone motion controls work).
+One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**. The deploy job (`.github/workflows/ci.yml`) builds with the Pages
+base path automatically (`BASE_PATH`, read by `vite.config.ts`; locally it stays `/`). On a custom domain the base path resolves to `/`, so nothing needs changing.
+
 ## Screenshots
 
 <!-- SCREENSHOTS:START -->

@@ -70,7 +70,7 @@ export class FishingUI {
   }
 
   isPortrait(): boolean {
-    return this.portraitMq.matches && window.innerHeight > window.innerWidth;
+    return window.innerHeight > window.innerWidth;
   }
 
   // ------------------------------------------------------------------ build
@@ -178,11 +178,12 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay" data-id="start">
+      <div class="overlay title" data-id="start">
         <div class="panel">
-          <h1>In Too Deep</h1>
-          <h3>Stillwater Lake</h3>
-          <p>Cast · wait · hook · fight · reel. Best played on iPhone in landscape.</p>
+          <div class="title-fish">🎣</div>
+          <h1>IN TOO DEEP</h1>
+          <h3>a gyroscope fishing game</h3>
+          <p class="title-stats" data-id="titleStats"></p>
           <div class="col">
             <button class="btn primary big" data-id="startMotion">PLAY WITH MOTION</button>
             <button class="btn big" data-id="startTouch">PLAY WITH TOUCH</button>
@@ -216,7 +217,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay rotate hidden" data-id="rotate"><div class="panel"><div class="phone">📱</div><h2>Rotate your phone</h2><p>Fishing is played in landscape.</p></div></div>
+      <div class="overlay rotate hidden" data-id="rotate"><div class="panel"><div class="phone">📱</div><h2>Rotate your phone</h2><p>In Too Deep is played in landscape only.<br>Turn off rotation lock if it will not turn.</p></div></div>
       <div class="toast hidden" data-id="toast"></div>
       <pre class="debug hidden" data-id="debug"></pre>`;
     this.root.appendChild(el);
@@ -401,6 +402,8 @@ export class FishingUI {
 
   onReady(): void {
     $(this.el, 'start').classList.remove('hidden');
+    const p = this.app.progress;
+    $(this.el, 'titleStats').textContent = p.totalCaught > 0 ? `Welcome back, angler · ${p.totalCaught} fish caught · ${p.coins} coins` : 'Cast · wait · hook · fight · reel';
     this.modal = 1; // start screen blocks until play begins
   }
 
@@ -442,6 +445,7 @@ export class FishingUI {
     const st = s.state;
     const portrait = this.isPortrait();
     this.cls('rotate', 'hidden', !portrait);
+    if (portrait && this.app.started && !this.app.paused && this.app.mode === 'fishing') this.app.pause(); // landscape only: never play in portrait
 
     // status line
     let [title, hint] = STATUS[st];

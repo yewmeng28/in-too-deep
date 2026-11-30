@@ -37,7 +37,7 @@ export class HarbourScene extends Phaser.Scene {
 
   create(): void {
     const cam = this.cameras.main;
-    cam.setBackgroundColor('#000000');
+    cam.setBackgroundColor('#0b1c30');
     cam.setZoom(HARBOUR_ZOOM);
     cam.centerOn(HARBOUR_W / 2, HARBOUR_H / 2);
     cam.fadeIn(300, 0, 0, 0);

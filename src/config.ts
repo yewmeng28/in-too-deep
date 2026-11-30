@@ -7,7 +7,7 @@ export const GAME_H = 270;
 export const FISH_ZOOM = 2;
 export const HARBOUR_W = 320;
 export const HARBOUR_H = 180;
-export const HARBOUR_ZOOM = 3;
+export const HARBOUR_ZOOM = 2.7; // < 3 leaves a margin of sea-coloured border so the end shops/boat stay clear of the screen edge and notch
 export const HORIZON_Y = 124;
 
 /** Query-string developer switches, e.g. /?fast=1&debug=1 */

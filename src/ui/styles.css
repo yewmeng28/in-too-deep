@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; }
-#game { position: fixed; inset: 0; }
+#game { position: fixed; top: var(--safe-t); right: var(--safe-r); bottom: var(--safe-b); left: var(--safe-l); }
 #game canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
 #ui-root { position: fixed; inset: 0; pointer-events: none; }
 #ui { position: absolute; inset: 0; color: #fff; pointer-events: none; }
@@ -126,7 +126,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .calib-meters .track i { position: absolute; top: 2px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); left: 50%; }
 .checks { display: flex; gap: 16px; justify-content: center; margin: 6px 0; font-weight: 800; }
 .chk { opacity: .65; } .chk.ok { opacity: 1; color: var(--good); }
-.rotate { background: #04101e; z-index: 50; }
+.rotate { background: #04101e; z-index: 50; position: fixed; }
+@media (orientation: portrait) { .rotate.hidden { display: flex !important; } } /* works even before JS runs */
 .phone { font-size: 64px; animation: spin 1.8s ease-in-out infinite; }
 @keyframes spin { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 .toast { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 120px); transform: translateX(-50%); background: rgba(0,0,0,.8); padding: 10px 16px; border-radius: 12px; max-width: 70vw; text-align: center; font-size: 14px; }
@@ -205,3 +206,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .gear-card .tag { font-size: 11px; opacity: .85; }
 .gear-card .meta { font-size: 10px; opacity: .7; }
 .gear-card .unlocks { font-size: 10px; color: #9fd0ff; margin-top: auto; }
+
+/* title screen: the animated harbour shows through */
+.overlay.title { background: linear-gradient(rgba(4,10,22,.25), rgba(4,10,22,.8)); }
+.overlay.title .panel h1 { font-size: clamp(36px, 13vh, 76px); letter-spacing: 4px; text-shadow: 0 4px 0 #7a4b00, 0 8px 0 rgba(0,0,0,.45); animation: titlebob 3s ease-in-out infinite; }
+.overlay.title .panel h3 { letter-spacing: 3px; text-transform: uppercase; font-size: 13px; }
+.title-fish { font-size: clamp(28px, 8vh, 44px); animation: titlebob 2.2s ease-in-out infinite reverse; }
+.title-stats { font-weight: 700; opacity: .9; }
+@keyframes titlebob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }

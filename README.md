@@ -16,3 +16,9 @@ npm test             # unit tests
 See [`docs/PHASE3_HARBOUR_AND_LOCATIONS.md`](docs/PHASE3_HARBOUR_AND_LOCATIONS.md) (harbour, locations, species) and
 [`docs/PHASE2_FISHING.md`](docs/PHASE2_FISHING.md) for architecture, controls, tuning and the iPhone test checklist,
 and [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) / [`docs/ASSET_SOURCES.md`](docs/ASSET_SOURCES.md) for art direction and asset licences.
+
+## Screenshots
+
+<!-- SCREENSHOTS:START -->
+_Screenshots appear here after the first CI run on `main` (`.github/workflows/ci.yml`)._
+<!-- SCREENSHOTS:END -->

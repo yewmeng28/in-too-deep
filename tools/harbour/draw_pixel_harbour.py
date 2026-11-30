@@ -86,7 +86,8 @@ for y in range(HORIZON + 1):
 sky_copy = base.copy()  # raw frame coordinates
 
 
-def cloud(cx, cy, s):
+def cloud(cx, cy, s, px=None):
+    px = px or bp
     mask = set()
     circles = [(0, 0, 8 * s), (10 * s, 2 * s, 6 * s), (-10 * s, 3 * s, 6 * s),
                (19 * s, 5 * s, 4 * s), (-18 * s, 6 * s, 4 * s)]
@@ -104,18 +105,28 @@ def cloud(cx, cy, s):
             c = (222, 234, 252)
         else:
             c = WHITE
-        bp[x, y] = c
+        px[x, y] = c
 
 
-cloud(110 + swing(3), 26, 2)
-cloud(268 + swing(3, 2.0), 24, 2)
-cloud(46 + swing(4, 4.0), 12, 1)
-cloud(196 + swing(4, 1.0), 44, 1)
-cloud(312 + swing(4, 3.0), 52, 1)
-cloud(-22 + swing(3, 1.0), 32, 2)
-cloud(352 + swing(3, 5.0), 18, 2)
-cloud(-6 + swing(4, 2.5), 60, 1)
-cloud(338 + swing(4, 0.5), 40, 1)
+# Cloud layers. In the default (preview) render the clouds just sway in place. With NOCLOUDS=1 (the game's sprite sheet) they are left out:
+# the game scrolls them as separate tile layers (harbour-clouds-*.png) so they can drift all the way across the sky.
+CLOUDS_FAR = [(46, 12, 1), (196, 44, 1), (312, 52, 1), (-6, 60, 1), (338, 40, 1)]
+CLOUDS_NEAR = [(110, 26, 2), (268, 24, 2), (-22, 32, 2), (352, 18, 2)]
+NOCLOUDS = bool(os.environ.get("NOCLOUDS"))
+if not NOCLOUDS:
+    for i, (cx, cy, sc) in enumerate(CLOUDS_NEAR + CLOUDS_FAR):
+        cloud(cx + swing(3, i * 1.3), cy, sc)
+
+
+def cloud_tile(specs):
+    """a transparent W-wide tile that repeats seamlessly horizontally"""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pr = Shift(im.load())
+    for cx, cy, sc in specs:
+        for k in (-W, 0, W):
+            cloud(cx + k, cy, sc, pr)
+    return im
+
 
 bd = OffDraw(base)
 
@@ -712,6 +723,19 @@ for gx, gy in glow:
                     fp[x, y] = (*nc, 255)
 
 final = frame.convert("RGB")
+if NOCLOUDS:
+    # key the plain sky out so the sky + scrolling clouds layers show through; everything else stays opaque
+    final = final.convert("RGBA")
+    fpx, spx = final.load(), sky_copy.load()
+    for y in range(HORIZON + 1):
+        for x in range(W):
+            if fpx[x, y][:3] == spx[x, y][:3]:
+                fpx[x, y] = (0, 0, 0, 0)
+    LAYERS = os.environ.get("LAYERS_DIR")
+    if LAYERS:
+        sky_copy.crop((0, 0, W, HORIZON + 1)).save(os.path.join(LAYERS, "harbour-sky.png"))
+        cloud_tile(CLOUDS_FAR).crop((0, 0, W, HORIZON + 1)).save(os.path.join(LAYERS, "harbour-clouds-far.png"))
+        cloud_tile(CLOUDS_NEAR).crop((0, 0, W, HORIZON + 1)).save(os.path.join(LAYERS, "harbour-clouds-near.png"))
 if "FRAME" in os.environ:
     final.save(f"{OUT_PREFIX}-frame{FRAME}.png")
 else:

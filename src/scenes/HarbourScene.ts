@@ -21,8 +21,9 @@ const SPOTS: { id: HarbourSpot; x: number; y: number; w: number; h: number }[] =
  */
 export class HarbourScene extends Phaser.Scene {
   private hover!: Phaser.GameObjects.Graphics;
-  private arrow!: Phaser.GameObjects.Graphics;
   private hoverSpot: HarbourSpot | null = null;
+  private cloudsFar!: Phaser.GameObjects.TileSprite;
+  private cloudsNear!: Phaser.GameObjects.TileSprite;
   private flashSpot: { id: HarbourSpot; t: number } | null = null;
 
   constructor(private readonly app: GameApp) {
@@ -30,6 +31,9 @@ export class HarbourScene extends Phaser.Scene {
   }
 
   preload(): void {
+    for (const k of ['sky', 'clouds-far', 'clouds-near']) {
+      if (!this.textures.exists(`harbour-${k}`)) this.load.image(`harbour-${k}`, harbourAsset(`harbour-${k}.png`));
+    }
     if (!this.textures.exists('harbour')) {
       this.load.spritesheet('harbour', harbourAsset('harbour-anim.png'), { frameWidth: HARBOUR_SHEET_W, frameHeight: HARBOUR_H });
     }
@@ -51,9 +55,13 @@ export class HarbourScene extends Phaser.Scene {
     if (!this.anims.exists('harbour-loop')) {
       this.anims.create({ key: 'harbour-loop', frames: this.anims.generateFrameNumbers('harbour', { start: 0, end: 15 }), frameRate: 8, repeat: -1 });
     }
+    // sky and two cloud layers sit behind the (sky-keyed) harbour frames; the clouds drift endlessly across the sky
+    const skyH = this.textures.get('harbour-sky').getSourceImage().height;
+    this.add.image(-HARBOUR_PAD, 0, 'harbour-sky').setOrigin(0).setDepth(-3);
+    this.cloudsFar = this.add.tileSprite(-HARBOUR_PAD, 0, HARBOUR_SHEET_W, skyH, 'harbour-clouds-far').setOrigin(0).setDepth(-2);
+    this.cloudsNear = this.add.tileSprite(-HARBOUR_PAD, 0, HARBOUR_SHEET_W, skyH, 'harbour-clouds-near').setOrigin(0).setDepth(-1);
     this.add.sprite(-HARBOUR_PAD, 0, 'harbour').setOrigin(0).setDepth(0).play('harbour-loop');
     this.hover = this.add.graphics().setDepth(5);
-    this.arrow = this.add.graphics().setDepth(6);
 
     for (const s of SPOTS) {
       const z = this.add.zone(s.x, s.y, s.w, s.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -71,6 +79,9 @@ export class HarbourScene extends Phaser.Scene {
 
   update(time: number, deltaMs: number): void {
     this.app.idleFrame();
+    // whole-pixel scroll (a full 400 px loop every ~2 min / ~1 min) so the pixels never shimmer
+    this.cloudsFar.tilePositionX = -Math.floor(time / 1000 * 3);
+    this.cloudsNear.tilePositionX = -Math.floor(time / 1000 * 6);
     const h = this.hover;
     h.clear();
     const show = this.flashSpot?.id ?? this.hoverSpot;
@@ -85,19 +96,6 @@ export class HarbourScene extends Phaser.Scene {
     if (this.flashSpot) {
       this.flashSpot.t += deltaMs / 1000;
       if (this.flashSpot.t > 0.18) this.flashSpot = null;
-    }
-
-    // bobbing "go here" arrow above the boat (pixel shape, 2px bob)
-    const a = this.arrow;
-    a.clear();
-    if (!this.app.ui.blocking) {
-      const bob = Math.round(Math.sin(time / 260) * 2);
-      const cx = 275;
-      const y = 38 + bob;
-      a.fillStyle(0x3c2220, 1);
-      for (let i = 0; i < 5; i++) a.fillRect(cx - 5 + i, y + i, 11 - i * 2, 1);
-      a.fillStyle(0xffd24a, 1);
-      for (let i = 0; i < 4; i++) a.fillRect(cx - 4 + i, y + i, 9 - i * 2, 1);
     }
   }
 }

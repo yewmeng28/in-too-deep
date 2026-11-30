@@ -88,24 +88,37 @@ jobs:
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.sha }}
+          PRIVATE: ${{ github.event.repository.private }}
         run: |
           set -euo pipefail
-          # 1. the images live on an orphan `screenshots` branch that is force-pushed (one commit), so main's history never grows
-          node scripts/update-readme-screenshots.mjs smoke-out README.md "$REPO" shots-out
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          (
-            cd shots-out
-            git init -q -b screenshots
-            git add -A
-            git commit -q -m "Gameplay screenshots from ${SHA}"
-            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" screenshots
-          )
-          # 2. the README only changes when the gallery structure changes (the image URLs are stable), so this is usually a no-op
-          if ! git diff --quiet -- README.md; then
-            git add README.md
-            git commit -q -m "docs: refresh README screenshot gallery [skip ci]"
-            git push -q origin HEAD:main
+          if [ "$PRIVATE" = "true" ]; then
+            # Private repo: raw.githubusercontent.com image links do not render for readers, so the images are committed into
+            # docs/screenshots (relative links). This adds a little history on each main push.
+            node scripts/update-readme-screenshots.mjs smoke-out README.md "" docs/screenshots
+            git add README.md docs/screenshots
+            if ! git diff --cached --quiet; then
+              git commit -q -m "docs: refresh README screenshots [skip ci]"
+              git push -q origin HEAD:main
+            fi
+          else
+            # Public repo: the images live on an orphan `screenshots` branch that is force-pushed (one commit), so main's history
+            # never grows, and the README links to stable URLs there.
+            node scripts/update-readme-screenshots.mjs smoke-out README.md "$REPO" shots-out
+            (
+              cd shots-out
+              git init -q -b screenshots
+              git add -A
+              git commit -q -m "Gameplay screenshots from ${SHA}"
+              git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" screenshots
+            )
+            # The README only changes when the gallery structure changes (the URLs are stable), so this is usually a no-op.
+            if ! git diff --quiet -- README.md; then
+              git add README.md
+              git commit -q -m "docs: refresh README screenshot gallery [skip ci]"
+              git push -q origin HEAD:main
+            fi
           fi
 
   # Publishes the production build to GitHub Pages (https://<user>.github.io/<repo>/ - HTTPS, which iOS needs for the motion

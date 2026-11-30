@@ -94,7 +94,7 @@ export class FishingUI {
       <div class="hud hidden" data-id="hud">
         <div class="gauge"><label>LINE TENSION</label><div class="bar tension"><i class="fill" data-id="gTension"></i><i class="needle" data-id="nTension"></i></div></div>
         <div class="gauge"><label>FISH STAMINA</label><div class="bar stamina"><i class="fill" data-id="gStamina"></i></div></div>
-        <div class="gauge"><label>DISTANCE</label><div class="bar distance"><i class="fill" data-id="gDistance"></i></div></div>
+        <div class="gauge"><label data-id="lDistance">DISTANCE</label><div class="bar distance"><i class="fill" data-id="gDistance"></i></div></div>
       </div>
 
       <div class="pull hidden" data-id="pull">
@@ -472,6 +472,7 @@ export class FishingUI {
 
     // status line
     let [title, hint] = STATUS[st];
+    if (st === 'AIMING') title = `Aiming · ${s.castDistanceM} m (rod reaches ${s.reachM} m)`;
     if (st === 'HOOKING') title = s.hookQuality === 'PERFECT' ? 'PERFECT HOOK!' : 'Good hook!';
     if (st === 'FISH_ESCAPED' && s.escapeReason) {
       title = 'It got away';
@@ -494,6 +495,9 @@ export class FishingUI {
       $(this.el, 'nTension').style.left = pct(s.tension);
       $(this.el, 'gStamina').style.width = pct(s.fishStamina);
       $(this.el, 'gDistance').style.width = pct(100 - s.fishDistance);
+      const left = `DISTANCE · ${Math.round((s.fishDistance / 100) * s.castDistanceM)} m left`;
+      const lab = $(this.el, 'lDistance');
+      if (lab.textContent !== left) lab.textContent = left;
       this.cls('hud', 'danger', s.tensionZone === 'DANGER');
       // pull meter: red = where the fish pulls, white = where you are tilting
       $(this.el, 'pullFish').style.left = `${50 + s.fishPull * 48}%`;
@@ -759,7 +763,7 @@ export class FishingUI {
       const card = document.createElement('div');
       card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
       card.innerHTML = `<b>${g.name}</b><span class="tag">Level ${g.level}${g.level === p.gearLevel ? ' · EQUIPPED' : owned ? ' · owned' : ` · ${g.cost} 🪙`}</span>
-        <span class="meta">Reels ${Math.round((g.reelSpeed - 1) * 100)}% faster · ${Math.round((1 - g.tension) * 100)}% less line strain</span>
+        <span class="meta">Casts up to ${g.reachM} m · reels ${Math.round((g.reelSpeed - 1) * 100)}% faster · ${Math.round((1 - g.tension) * 100)}% less line strain</span>
         <span class="meta">${g.blurb}</span>
         ${opens.length ? `<span class="unlocks">Opens: ${opens.join(', ')}</span>` : ''}`;
       list.appendChild(card);

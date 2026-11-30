@@ -8,6 +8,7 @@ import type { GameApp } from '../GameApp';
 import { aberrantSpriteUrl, fishingAsset, fishSpriteUrl } from '../assets';
 import { ABERRATIONS_BY_SPECIES, aberrationKey, aberrationSpriteKey } from '../core/aberrations';
 import { getLocation, type LocationDef } from '../core/locations';
+import { reachFraction } from '../core/progression';
 
 interface Pt {
   x: number;
@@ -18,15 +19,18 @@ const ROD_BASE: Pt = { x: 66, y: 266 };
 const ROD_BASE_LEN = 84;
 const ROD_TIP_LEN = 58;
 const ROD_REST = 42; // degrees from vertical, leaning right
-const NEAR: Pt = { x: 150, y: 244 }; // where a fish ends up when fully reeled in
+const NEAR: Pt = { x: 192, y: 232 }; // where a fish ends up when fully reeled in: just off the end of the (short) dock, in clear view
 const WATER_TOP = 140;
 const WATER_BOTTOM = 238;
+const NEAREST_CAST_Y = 224; // the shortest cast lands here, not at the shore
+const DOCK_H = 46;
 
-/** Maps the aim (-1..1, 0..1) to a landing point on the lake. */
-export function aimToWater(aim: AimState): Pt & { scale: number } {
+/** Maps the aim (-1..1, 0..1) to a landing point on the lake. A better rod (reachM) lets the same full-power cast land further out. */
+export function aimToWater(aim: AimState, reachM = 30): Pt & { scale: number } {
   const x = lerp(200, 440, (aim.x + 1) / 2);
-  const y = lerp(WATER_BOTTOM - 4, WATER_TOP, aim.power);
-  return { x, y, scale: lerp(1, 0.62, aim.power) };
+  const farY = lerp(NEAREST_CAST_Y, WATER_TOP, reachFraction(reachM));
+  const y = lerp(NEAREST_CAST_Y, farY, aim.power);
+  return { x, y, scale: lerp(1, 0.62, (NEAREST_CAST_Y - y) / (NEAREST_CAST_Y - WATER_TOP)) };
 }
 
 /**
@@ -165,7 +169,7 @@ export class FishingScene extends Phaser.Scene {
     this.aimGfx = this.add.graphics().setDepth(7);
     this.bobber = this.add.image(0, 0, 'bobber').setOrigin(0.5, 11 / 16).setDepth(9);
     this.line = this.add.graphics().setDepth(8);
-    this.dockImg = this.add.image(0, GAME_H - 62, 'dock').setOrigin(0).setDepth(10);
+    this.dockImg = this.add.image(0, GAME_H - DOCK_H, 'dock').setOrigin(0).setDepth(10);
     if (this.loc.look.dockTint !== 0xffffff) this.dockImg.setTint(this.loc.look.dockTint);
     this.rodBase = this.add.image(ROD_BASE.x, ROD_BASE.y, 'rod-base').setOrigin(0.5, 1).setDepth(11);
     this.rodTip = this.add.image(0, 0, 'rod-tip').setOrigin(0.5, 1).setDepth(11);
@@ -285,12 +289,12 @@ export class FishingScene extends Phaser.Scene {
     switch (ev.type) {
       case 'cast':
         a.play('cast');
-        this.target = aimToWater(ev.aim);
+        this.target = aimToWater(ev.aim, snap.reachM);
         this.fish.setTexture(snap.species.spriteKey);
         break;
       case 'landed':
         a.play('splash');
-        this.target = aimToWater(ev.aim);
+        this.target = aimToWater(ev.aim, snap.reachM);
         this.splash(this.target.x, this.target.y, this.target.scale);
         this.bobberPos = { x: this.target.x, y: this.target.y };
         break;
@@ -378,7 +382,7 @@ export class FishingScene extends Phaser.Scene {
         break;
       }
       case 'AIMING': {
-        const tg = aimToWater(s.aim);
+        const tg = aimToWater(s.aim, s.reachM);
         this.target = tg;
         rodAngle = ROD_REST - 6 + s.aim.x * 5;
         bobber = { x: this.tip.x + 5, y: this.tip.y + 40 };

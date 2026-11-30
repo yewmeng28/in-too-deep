@@ -65,26 +65,26 @@ def outline(img, col=(30, 22, 28, 255)):
 # ============================================================ shared sprites
 def build_shared():
     S = os.path.join(OUT, "shared")
-    DW, DH = 250, 62
+    DW, DH = 156, 46  # a short jetty: it must not hide the fish when it is reeled in
     dock = Image.new("RGBA", (DW, DH), (0, 0, 0, 0))
     dd = ImageDraw.Draw(dock)
     WOOD_L, WOOD_M, WOOD_D = (200, 138, 80), (162, 104, 58), (116, 72, 46)
-    dd.polygon([(0, 8), (214, 22), (250, 40), (0, 40)], fill=WOOD_L + (255,))
-    for i, y in enumerate((14, 22, 30)):
-        dd.line([(0, y), (230 + i * 8, y + 8 + i * 2)], fill=WOOD_M + (255,))
-    for x in range(14, 230, 26):
-        dd.line([(x, 10 + x // 16), (x - 8, 40)], fill=WOOD_M + (255,))
-    dd.polygon([(0, 40), (250, 40), (250, 52), (0, 56)], fill=WOOD_M + (255,))
-    dd.line([(0, 40), (250, 40)], fill=(230, 172, 108, 255))
-    dd.polygon([(0, 52), (250, 52), (250, 62), (0, 62)], fill=WOOD_D + (255,))
-    for x in range(10, 250, 30):
-        dd.line([(x, 41), (x, 51)], fill=WOOD_D + (255,))
-    dd.rectangle([214, 4, 228, 44], fill=WOOD_M + (255,))
-    dd.rectangle([214, 4, 217, 44], fill=WOOD_L + (255,))
-    dd.rectangle([225, 4, 228, 44], fill=WOOD_D + (255,))
-    dd.ellipse([213, 0, 229, 8], fill=WOOD_L + (255,))
+    dd.polygon([(0, 6), (132, 16), (156, 30), (0, 30)], fill=WOOD_L + (255,))
+    for i, y in enumerate((10, 16, 22)):
+        dd.line([(0, y), (138 + i * 5, y + 6 + i)], fill=WOOD_M + (255,))
+    for x in range(12, 132, 20):
+        dd.line([(x, 8 + x // 18), (x - 6, 30)], fill=WOOD_M + (255,))
+    dd.polygon([(0, 30), (156, 30), (156, 38), (0, 41)], fill=WOOD_M + (255,))
+    dd.line([(0, 30), (156, 30)], fill=(230, 172, 108, 255))
+    dd.polygon([(0, 38), (156, 38), (156, 46), (0, 46)], fill=WOOD_D + (255,))
+    for x in range(8, 156, 22):
+        dd.line([(x, 31), (x, 37)], fill=WOOD_D + (255,))
+    dd.rectangle([132, 2, 142, 32], fill=WOOD_M + (255,))
+    dd.rectangle([132, 2, 134, 32], fill=WOOD_L + (255,))
+    dd.rectangle([140, 2, 142, 32], fill=WOOD_D + (255,))
+    dd.ellipse([131, 0, 143, 6], fill=WOOD_L + (255,))
     for k in range(3):
-        dd.line([(214, 18 + k * 3), (228, 20 + k * 3)], fill=(218, 188, 124, 255))
+        dd.line([(132, 12 + k * 3), (142, 14 + k * 3)], fill=(218, 188, 124, 255))
     outline(dock, (40, 26, 30, 255)).save(os.path.join(S, "dock.png"))
 
     rb = Image.new("RGBA", (11, 84), (0, 0, 0, 0))
@@ -334,7 +334,7 @@ def composite_preview(name, layers, tint_dock=None, overlay_y=0):
                 r, g, b, a = d[x, y]
                 if a:
                     d[x, y] = (int(r * tint_dock[0]), int(g * tint_dock[1]), int(b * tint_dock[2]), a)
-    im.alpha_composite(dock, (0, H - 62))
+    im.alpha_composite(dock, (0, H - dock.height))
     rb = Image.open(os.path.join(S, "rod-base.png")).convert("RGBA").rotate(-42, expand=True, resample=Image.NEAREST)
     im.alpha_composite(rb, (66 - rb.width // 2 + 14, 266 - rb.height + 2))
     return im.convert("RGB")

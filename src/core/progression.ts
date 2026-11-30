@@ -45,19 +45,11 @@ export const NO_GEAR: GearStats = { reelSpeed: 1, tension: 1, reachM: 30 };
 // ------------------------------------------------------------------ casting distance
 /** the shortest cast, metres (power 0) */
 export const MIN_CAST_M = 8;
-export const MIN_REACH_M = GEAR[0].reachM;
-export const MAX_REACH_M = GEAR[GEAR.length - 1].reachM;
 
 /** Metres a cast of this power (0..1) travels with a rod that reaches reachM at full power. */
 export function castDistanceM(power: number, reachM: number): number {
   const p = Math.min(1, Math.max(0, power));
   return Math.round(MIN_CAST_M + p * (reachM - MIN_CAST_M));
-}
-
-/** 0.45 (beginner rod) .. 1 (best rod): how much of the lake's depth a rod's full-power cast covers on screen. */
-export function reachFraction(reachM: number): number {
-  const t = Math.min(1, Math.max(0, (reachM - MIN_REACH_M) / (MAX_REACH_M - MIN_REACH_M)));
-  return 0.45 + 0.55 * t;
 }
 
 // ------------------------------------------------------------------ selling

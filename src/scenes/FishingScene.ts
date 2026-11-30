@@ -19,10 +19,10 @@ const ROD_BASE: Pt = { x: 66, y: 266 };
 const ROD_BASE_LEN = 84;
 const ROD_TIP_LEN = 58;
 const ROD_REST = 42; // degrees from vertical, leaning right
-const NEAR: Pt = { x: 192, y: 232 }; // where a fish ends up when fully reeled in: just off the end of the (short) dock, in clear view
-const WATER_TOP = 140;
+const NEAR: Pt = { x: 190, y: 194 }; // where a fish ends up when fully reeled in: near the rod tip, in clear view above the centred fight panel
+const WATER_TOP = 134;
 const WATER_BOTTOM = 238;
-const NEAREST_CAST_Y = 224; // the shortest cast lands here, not at the shore
+const NEAREST_CAST_Y = 198; // the shortest cast lands here, clear of both the shore and the fight panel at the bottom centre
 const DOCK_H = 46;
 
 /** Maps the aim (-1..1, 0..1) to a landing point on the lake. A better rod (reachM) lets the same full-power cast land further out. */

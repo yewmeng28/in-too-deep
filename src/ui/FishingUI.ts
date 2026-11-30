@@ -91,14 +91,12 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="hud hidden" data-id="hud">
-        <div class="gauge"><label>LINE TENSION</label><div class="bar tension"><i class="fill" data-id="gTension"></i><i class="needle" data-id="nTension"></i></div></div>
-        <div class="gauge"><label>FISH STAMINA</label><div class="bar stamina"><i class="fill" data-id="gStamina"></i></div></div>
-        <div class="gauge"><label data-id="lDistance">DISTANCE</label><div class="bar distance"><i class="fill" data-id="gDistance"></i></div></div>
-      </div>
-
       <div class="pull hidden" data-id="pull">
-        <div class="pull-labels"><span>◀ FISH PULLS</span><span>PULLS ▶</span></div>
+        <div class="hud" data-id="hud">
+          <div class="gauge"><label>TENSION</label><div class="bar tension"><i class="fill" data-id="gTension"></i><i class="needle" data-id="nTension"></i></div></div>
+          <div class="gauge"><label>STAMINA</label><div class="bar stamina"><i class="fill" data-id="gStamina"></i></div></div>
+          <div class="gauge"><label data-id="lDistance">DISTANCE</label><div class="bar distance"><i class="fill" data-id="gDistance"></i></div></div>
+        </div>
         <div class="pull-track"><i class="pull-fish" data-id="pullFish"></i><i class="pull-you" data-id="pullYou"></i></div>
         <div class="pull-tip" data-id="pullTip">Tilt AGAINST the fish</div>
       </div>
@@ -494,7 +492,7 @@ export class FishingUI {
       $(this.el, 'nTension').style.left = pct(s.tension);
       $(this.el, 'gStamina').style.width = pct(s.fishStamina);
       $(this.el, 'gDistance').style.width = pct(100 - s.fishDistance);
-      const left = `DISTANCE · ${Math.round((s.fishDistance / 100) * s.castDistanceM)} m left`;
+      const left = `DISTANCE ${Math.round((s.fishDistance / 100) * s.castDistanceM)} m`;
       const lab = $(this.el, 'lDistance');
       if (lab.textContent !== left) lab.textContent = left;
       this.cls('hud', 'danger', s.tensionZone === 'DANGER');

@@ -8,8 +8,8 @@ import { CalibrationUI } from './CalibrationUI';
 import { aberrantSpriteUrl, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
 import { GEAR, requirementText } from '../core/progression';
-import { LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
-import { SPECIES } from '../core/fishData';
+import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
+import { ALL_SPECIES, SPECIES } from '../core/fishData';
 import type { HarbourSpot } from '../scenes/HarbourScene';
 
 const SPOT_NAMES: Partial<Record<HarbourSpot, string>> = {
@@ -129,6 +129,10 @@ export class FishingUI {
           <div class="res-line" data-id="resLine"></div>
           <div class="res-small" data-id="resSmall"></div>
           <button class="btn primary big" data-id="again">FISH AGAIN</button>
+          <div class="row tight res-actions">
+            <button class="btn" data-id="resInfo">📖 FISH INFO</button>
+            <button class="btn" data-id="resHarbour">⚓ BACK TO HARBOUR</button>
+          </div>
         </div>
       </div>
 
@@ -136,14 +140,20 @@ export class FishingUI {
         <div class="hold" data-id="hold"></div>
         <div class="row tight">
           <button class="btn primary big" data-id="sail">⚓ SET SAIL</button>
-          <button class="btn big" data-id="openLog">☠ ABERRATION LOG <b data-id="logCount"></b></button>
+          <button class="btn big" data-id="openLog">📖 COLLECTION <b data-id="logCount"></b></button>
         </div>
       </div>
 
       <div class="overlay hidden" data-id="logOv">
-        <div class="panel wide"><h2>Aberration Log <span class="small" data-id="logSummary"></span></h2>
-          <p class="small">Catch each strange sub-species to fill in its entry. They turn up more often in dark, deep water.</p>
-          <div class="log-grid" data-id="logGrid"></div>
+        <div class="panel wide"><h2>Collection <span class="small" data-id="logSummary"></span></h2>
+          <div class="row tight tabs">
+            <button class="btn tab on" data-tab="fish">🐟 FISH</button>
+            <button class="btn tab" data-tab="aberr">☠ ABERRATIONS</button>
+          </div>
+          <div class="fish-detail hidden" data-id="fishDetail"></div>
+          <div class="log-grid fish-grid" data-id="fishGrid"></div>
+          <p class="small hidden" data-id="abHint">Catch each strange sub-species to fill in its entry. They turn up more often in dark, deep water.</p>
+          <div class="log-grid hidden" data-id="logGrid"></div>
           <button class="btn" data-id="logClose">BACK</button>
         </div>
       </div>
@@ -246,6 +256,19 @@ export class FishingUI {
     click('sail', () => this.openDestinations());
     click('destClose', () => this.closeDestinations());
     click('openLog', () => this.openLog());
+    click('resInfo', () => {
+      const c = app.session.lastCatch;
+      if (c) this.openLog(c.aberration?.baseSpeciesId ?? c.speciesId);
+    });
+    click('resHarbour', () => app.travelToHarbour());
+    this.el.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.setTab(b.dataset.tab === 'aberr' ? 'aberr' : 'fish')));
+    $(this.el, 'fishGrid').addEventListener('click', (e) => {
+      const card = (e.target as HTMLElement).closest<HTMLElement>('[data-species]');
+      if (card && !card.classList.contains('locked')) this.showDetail(card.dataset.species!);
+    });
+    $(this.el, 'fishDetail').addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-id="fdBack"]')) this.showDetail(null);
+    });
     click('marketClose', () => this.closeOv('marketOv'));
     click('gearClose', () => this.closeOv('gearOv'));
     click('sellAll', () => {
@@ -527,6 +550,9 @@ export class FishingUI {
       const key = st + (s.lastCatch?.weightKg ?? '') + (s.lastCatch?.speciesId ?? '') + (s.escapeReason ?? '') + this.app.lastCatchIsNew;
       this.set('result', key, () => this.renderResult(s));
       ($(this.el, 'again') as HTMLButtonElement).disabled = !s.resultReady;
+      ($(this.el, 'resHarbour') as HTMLButtonElement).disabled = !s.resultReady;
+      ($(this.el, 'resInfo') as HTMLButtonElement).disabled = !s.resultReady;
+      this.cls('resInfo', 'hidden', st !== 'CAUGHT');
     }
 
     // debug HUD
@@ -608,7 +634,7 @@ export class FishingUI {
     const p = this.app.progress;
     const weird = p.hold.filter((h) => h.aberrant).length;
     $(this.el, 'hold').textContent = p.hold.length === 0 ? 'Fish hold: empty' : `Fish hold: ${p.hold.length} fish · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
-    $(this.el, 'logCount').textContent = `${this.app.codex.count}/${this.app.codex.total}`;
+    $(this.el, 'logCount').textContent = `${this.app.codex.speciesCount}/${ALL_SPECIES.length}`;
     $(this.el, 'coinChip').textContent = `🪙 ${p.coins}`;
     $(this.el, 'gearChip').textContent = `🎣 ${p.gear.name}`;
   }
@@ -747,12 +773,15 @@ export class FishingUI {
   // ------------------------------------------------------------------ aberration log
   private log = false;
 
-  openLog(): void {
+  /** Open the collection. With a species id it opens that fish's info page. */
+  openLog(speciesId?: string): void {
     if (this.log || !this.app.started) return;
     this.buildLog();
     this.log = true;
     $(this.el, 'logOv').classList.remove('hidden');
     this.modal++;
+    this.setTab('fish');
+    if (speciesId && SPECIES[speciesId]) this.showDetail(speciesId);
   }
 
   private closeLog(): void {
@@ -763,9 +792,65 @@ export class FishingUI {
     this.refreshHold();
   }
 
+  private setTab(tab: 'fish' | 'aberr'): void {
+    const codex = this.app.codex;
+    this.el.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    this.showDetail(null);
+    $(this.el, 'fishGrid').classList.toggle('hidden', tab !== 'fish');
+    $(this.el, 'logGrid').classList.toggle('hidden', tab !== 'aberr');
+    $(this.el, 'abHint').classList.toggle('hidden', tab !== 'aberr');
+    $(this.el, 'logSummary').textContent = tab === 'fish' ? `— ${codex.speciesCount} / ${ALL_SPECIES.length} species` : `— ${codex.count} / ${codex.total} aberrations`;
+  }
+
+  /** The info page for one species (null returns to the grid). */
+  private showDetail(id: string | null): void {
+    const det = $(this.el, 'fishDetail');
+    const grid = $(this.el, 'fishGrid');
+    if (!id) {
+      det.classList.add('hidden');
+      grid.classList.remove('hidden');
+      return;
+    }
+    const sp = SPECIES[id];
+    const codex = this.app.codex;
+    const rec = codex.speciesRecord(id);
+    const homes = habitatsOf(id).map((l) => l.name).join(', ');
+    const abs = ABERRATIONS.filter((a) => a.speciesId === id);
+    const absHtml = abs
+      .map((a) => {
+        const key = aberrationKey(a);
+        const known = codex.has(key);
+        return `<div class="fd-ab ${known ? 'found' : 'locked'}"><img src="${aberrantSpriteUrl(key)}" alt="" /><span>${known ? a.name : '???'}</span></div>`;
+      })
+      .join('');
+    det.innerHTML = `<div class="fd-art"><img src="${spriteUrlFromKey(sp.spriteKey)}" alt="" /></div>
+      <div class="fd-info">
+        <h3>${sp.name}</h3>
+        <div class="stars">${'★'.repeat(sp.tier)}${'☆'.repeat(5 - sp.tier)} <span class="small">difficulty</span></div>
+        <dl>
+          <dt>Size</dt><dd>${sp.weightRangeKg[0]}–${sp.weightRangeKg[1]} kg</dd>
+          <dt>Your best</dt><dd>${rec ? `${rec.bestKg.toFixed(2)} kg · caught ${rec.count}×` : '—'}</dd>
+          <dt>Found in</dt><dd>${homes || '—'}</dd>
+        </dl>
+        ${abs.length ? `<div class="fd-abs"><span class="small">Aberrant forms ${abs.filter((a) => codex.has(aberrationKey(a))).length}/${abs.length}</span><div class="fd-ab-row">${absHtml}</div></div>` : ''}
+        <button class="btn" data-id="fdBack">‹ ALL FISH</button>
+      </div>`;
+    det.classList.remove('hidden');
+    grid.classList.add('hidden');
+  }
+
   private buildLog(): void {
     const codex = this.app.codex;
-    $(this.el, 'logSummary').textContent = `— ${codex.count} / ${codex.total} found`;
+    const fish = $(this.el, 'fishGrid');
+    fish.innerHTML = '';
+    for (const sp of ALL_SPECIES) {
+      const known = !!codex.speciesRecord(sp.id);
+      const card = document.createElement('div');
+      card.className = `fish-card ${known ? 'found' : 'locked'}`;
+      card.dataset.species = sp.id;
+      card.innerHTML = `<img src="${spriteUrlFromKey(sp.spriteKey)}" alt="" /><b>${known ? sp.name : '???'}</b><span class="tag">${known ? '★'.repeat(sp.tier) : 'Not yet caught'}</span>`;
+      fish.appendChild(card);
+    }
     const grid = $(this.el, 'logGrid');
     grid.innerHTML = '';
     for (const a of ABERRATIONS) {

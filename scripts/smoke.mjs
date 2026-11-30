@@ -100,6 +100,11 @@ try {
 
   // the aberration log lists every aberrant sub-species (locked silhouettes until caught)
   await page.tap('[data-id="openLog"]');
+  await page.waitForSelector('.fish-card', { state: 'visible' });
+  const fishCards = await page.locator('.fish-card').count();
+  await shot('02e-collection');
+  check(fishCards === 41, `collection lists 41 species (${fishCards})`);
+  await page.tap('[data-tab="aberr"]');
   await page.waitForSelector('.log-card', { state: 'visible' });
   const logCards = await page.locator('.log-card').count();
   await shot('02b-aberration-log');
@@ -183,6 +188,14 @@ try {
     check(c.speciesName.length > 0 && c.weightKg > 0, `caught ${c.speciesName} ${c.weightKg}kg`);
   }
   await page.waitForTimeout(700);
+  check(await page.locator('[data-id="resHarbour"]').isVisible(), 'the result card offers BACK TO HARBOUR');
+  if (end === 'CAUGHT') {
+    await page.locator('[data-id="resInfo"]').tap({ force: true });
+    await page.waitForSelector('.fish-detail', { state: 'visible' });
+    await shot('12b-fish-info');
+    check(/kg/.test(await page.locator('.fish-detail').textContent()), 'FISH INFO opens the caught fish in the collection');
+    await page.tap('[data-id="logClose"]');
+  }
   await page.locator('[data-id="again"]').tap({ force: true });
   await until(async () => (await state()) === 'IDLE', 2000, 'FISH AGAIN → IDLE');
   check(true, 'FISH AGAIN returns to IDLE and a new cast can begin');

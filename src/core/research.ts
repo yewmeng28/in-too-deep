@@ -23,7 +23,7 @@ export const TECHNIQUES: readonly Technique[] = [
   { id: 'patience', name: 'Patient Angler', icon: '⏳', blurb: 'Fish bite sooner after you cast.', costs: [30, 80, 160], step: 0.08 },
   { id: 'strongArms', name: 'Strong Arms', icon: '💪', blurb: 'You reel the fish in faster.', costs: [30, 80, 160], step: 0.05 },
   { id: 'tireless', name: 'Tired Fish', icon: '🐟', blurb: 'Fish run out of stamina sooner.', costs: [30, 80, 160], step: 0.08 },
-  { id: 'fishmonger', name: 'Fishmonger', icon: '🪙', blurb: 'Every fish sells for more.', costs: [30, 80, 160], step: 0.05 },
+  { id: 'fishmonger', name: 'Fishmonger', icon: '⚖️', blurb: 'Every fish sells for more.', costs: [30, 80, 160], step: 0.05 },
   { id: 'oddity', name: 'Oddity Lure', icon: '☠', blurb: 'Aberrant sub-species turn up more often.', costs: [30, 80, 160], step: 0.2 },
 ];
 export const MAX_TECHNIQUE_LEVEL = 3;

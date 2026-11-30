@@ -27,6 +27,7 @@ python3 tools/fishing/draw_fishing_assets.py   # scenes, fish and aberrant sprit
 python3 tools/harbour/build_harbour_sheet.py   # animated harbour sheet -> src/assets/harbour/
 python3 tools/harbour/draw_screen_backdrops.py # shop / menu room backdrops (bg-*.png) -> src/assets/harbour/
 python3 tools/fishing/make_title_logo.py       # title logo -> src/assets/harbour/
+python3 tools/fishing/make_coin.py             # the pixel-art coin -> src/assets/harbour/
 ```
 
 ## Play it

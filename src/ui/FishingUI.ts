@@ -13,6 +13,9 @@ import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '
 import { ALL_SPECIES, SPECIES } from '../core/fishData';
 import type { HarbourSpot } from '../scenes/HarbourScene';
 
+/** The pixel-art coin shown wherever money is (the coin emoji renders like a pale moon on some phones). */
+const COIN = `<img class="coin" src="${harbourAsset('coin.png')}" alt="coins" />`;
+
 const SPOT_NAMES: Partial<Record<HarbourSpot, string>> = {
   fishMarket: 'Fish Market',
   gearShop: 'Gear Shop',
@@ -706,7 +709,7 @@ export class FishingUI {
     const weird = p.hold.filter((h) => h.aberrant).length;
     $(this.el, 'hold').textContent = p.hold.length === 0 ? `Fish hold: empty (0/${p.holdCapacity})` : `Fish hold: ${p.hold.length}/${p.holdCapacity}${p.holdFull ? ' FULL' : ''} · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
     $(this.el, 'logCount').textContent = `${this.app.codex.speciesCount}/${ALL_SPECIES.length}`;
-    $(this.el, 'coinChip').textContent = `🪙 ${p.coins}`;
+    $(this.el, 'coinChip').innerHTML = `${COIN} ${p.coins}`;
     $(this.el, 'gearChip').textContent = `🎣 ${p.gear.name}`;
     $(this.el, 'rpChip').textContent = `🔬 ${p.researchPoints} RP`;
   }
@@ -809,7 +812,7 @@ export class FishingUI {
     for (const h of p.hold) {
       const row = document.createElement('div');
       row.className = `hold-row${h.aberrant ? ' weird' : ''}`;
-      row.innerHTML = `<img src="${spriteUrlFromKey(h.spriteKey)}" alt="" /><b>${h.name}</b><span>${h.weightKg.toFixed(2)} kg</span><span class="val">${h.value} 🪙</span>`;
+      row.innerHTML = `<img src="${spriteUrlFromKey(h.spriteKey)}" alt="" /><b>${h.name}</b><span>${h.weightKg.toFixed(2)} kg</span><span class="val">${h.value} ${COIN}</span>`;
       list.appendChild(row);
     }
     $(this.el, 'marketTotal').textContent = p.hold.length ? `Total: ${p.holdValue} coins` : '';
@@ -832,7 +835,7 @@ export class FishingUI {
       const opens = LOCATIONS.filter((l) => l.unlock.gear === g.level).map((l) => l.name);
       const card = document.createElement('div');
       card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
-      card.innerHTML = `<b>${g.name}</b><span class="tag">Level ${g.level}${g.level === p.gearLevel ? ' · EQUIPPED' : owned ? ' · owned' : ` · ${g.cost} 🪙`}</span>
+      card.innerHTML = `<b>${g.name}</b><span class="tag">Level ${g.level}${g.level === p.gearLevel ? ' · EQUIPPED' : owned ? ' · owned' : ` · ${g.cost} ${COIN}`}</span>
         <span class="meta">Casts up to ${g.reachM} m · reels ${Math.round((g.reelSpeed - 1) * 100)}% faster · ${Math.round((1 - g.tension) * 100)}% less line strain</span>
         <span class="meta">${g.blurb}</span>
         ${opens.length ? `<span class="unlocks">Opens: ${opens.join(', ')}</span>` : ''}`;
@@ -840,7 +843,7 @@ export class FishingUI {
     }
     const buy = $<HTMLButtonElement>(this.el, 'gearBuy');
     const n = p.nextGear;
-    buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'FULLY UPGRADED';
+    buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'FULLY UPGRADED';
     buy.disabled = !n || !p.canBuyNext();
   }
 
@@ -866,13 +869,13 @@ export class FishingUI {
         const opens = LOCATIONS.filter((l) => l.unlock.boat === b.level && b.level > 1).map((l) => l.name);
         const card = document.createElement('div');
         card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
-        card.innerHTML = `<b>${b.name}</b><span class="tag">Level ${b.level}${b.level === p.boatLevel ? ' · YOUR BOAT' : owned ? ' · owned' : ` · ${b.cost} 🪙`}</span>
+        card.innerHTML = `<b>${b.name}</b><span class="tag">Level ${b.level}${b.level === p.boatLevel ? ' · YOUR BOAT' : owned ? ' · owned' : ` · ${b.cost} ${COIN}`}</span>
           <span class="meta">${b.blurb}</span>
           ${opens.length ? `<span class="unlocks">Needed for: ${opens.join(', ')}</span>` : ''}`;
         list.appendChild(card);
       }
       const n = p.nextBoat;
-      buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'BEST BOAT OWNED';
+      buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'BEST BOAT OWNED';
       buy.disabled = !n || !p.canBuyBoat();
     } else {
       for (const h of HOLDS) {
@@ -880,12 +883,12 @@ export class FishingUI {
         const next = h.level === p.holdLevel + 1;
         const card = document.createElement('div');
         card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
-        card.innerHTML = `<b>${h.name}</b><span class="tag">Level ${h.level}${h.level === p.holdLevel ? ' · IN USE' : owned ? ' · owned' : ` · ${h.cost} 🪙`}</span>
+        card.innerHTML = `<b>${h.name}</b><span class="tag">Level ${h.level}${h.level === p.holdLevel ? ' · IN USE' : owned ? ' · owned' : ` · ${h.cost} ${COIN}`}</span>
           <span class="meta">Holds ${h.capacity} fish. When it is full, new catches are let go.</span>`;
         list.appendChild(card);
       }
       const n = p.nextHold;
-      buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'BIGGEST HOLD OWNED';
+      buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'BIGGEST HOLD OWNED';
       buy.disabled = !n || !p.canBuyHold();
     }
   }

@@ -5,7 +5,7 @@ import type { MotionStatus } from '../input/MotionController';
 import type { TouchButton } from '../input/TouchController';
 import { CalibrationUI } from './CalibrationUI';
 
-import { aberrantSpriteUrl, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
+import { aberrantSpriteUrl, fishAnimUrl, gillAnchor, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
 import { describeFish, swimLane } from '../core/aquarium';
 import { BOATS, GEAR, HOLDS, requirementText } from '../core/progression';
@@ -217,6 +217,7 @@ export class FishingUI {
         <div class="tank-light"></div>
         <div class="tank-bubbles" data-id="tankBubbles"></div>
         <div class="tank-fishes" data-id="tankFishes"></div>
+        <div class="tank-gbubs" data-id="tankGBubs"></div>
         <div class="tankbar">
           <button class="btn" data-id="tankBack">◀ HARBOUR</button>
           <div class="tank-title" data-id="tankTitle"></div>
@@ -886,6 +887,7 @@ export class FishingUI {
 
   private closeOv(id: string): void {
     if (!this.openSet.delete(id)) return;
+    if (id === 'tankScr') this.stopGillBubbles();
     $(this.el, id).classList.add('hidden');
     this.modal = Math.max(0, this.modal - 1);
     this.refreshHold();
@@ -948,6 +950,61 @@ export class FishingUI {
     this.ttab = this.app.progress.hold.length === 0 && this.app.progress.tank.length > 0 ? 'tank' : 'hold';
     this.renderTankScreen();
     this.openOv('tankScr');
+    this.startGillBubbles();
+  }
+
+  // ---- gill bubbles: spawned by the page in TANK space (not inside the fish), so each puff stays where it was blown and rises on its own
+  private bubbleTimer: number | null = null;
+  private nextPuff = new Map<string, number>();
+
+  private startGillBubbles(): void {
+    if (this.bubbleTimer !== null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.bubbleTimer = window.setInterval(() => this.gillTick(), 400);
+  }
+
+  private stopGillBubbles(): void {
+    if (this.bubbleTimer !== null) window.clearInterval(this.bubbleTimer);
+    this.bubbleTimer = null;
+    this.nextPuff.clear();
+    $(this.el, 'tankGBubs').innerHTML = '';
+  }
+
+  /** Every so often a fish with gills blows a few bubbles from where its gills are RIGHT NOW (the facing direction is read from its flip). */
+  private gillTick(): void {
+    if (!this.openSet.has('tankScr')) {
+      this.stopGillBubbles();
+      return;
+    }
+    const box = $(this.el, 'tankScr').getBoundingClientRect();
+    const layer = $(this.el, 'tankGBubs');
+    const now = performance.now();
+    this.el.querySelectorAll<HTMLElement>('.tf[data-gill]').forEach((tf) => {
+      const id = tf.dataset.fid ?? '';
+      const due = this.nextPuff.get(id) ?? now + Math.random() * 4000;
+      this.nextPuff.set(id, due);
+      if (now < due) return;
+      this.nextPuff.set(id, now + 5000 + Math.random() * 5000);
+      const fr = tf.querySelector<HTMLElement>('.fr');
+      if (!fr) return;
+      const r = fr.getBoundingClientRect();
+      if (r.width < 4) return;
+      const flipped = parseFloat(/matrix\(([-\d.e]+)/.exec(getComputedStyle(fr).transform)?.[1] ?? '1') < 0;
+      const [gx, gy] = (tf.dataset.gill ?? '0.7,0.45').split(',').map(Number);
+      const x = r.left - box.left + (flipped ? 1 - gx : gx) * r.width;
+      const y = r.top - box.top + gy * r.height;
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) window.setTimeout(() => this.spawnBubble(layer, x + (Math.random() - 0.5) * 5, y - i * 3, box.width), i * 190);
+    });
+  }
+
+  private spawnBubble(layer: HTMLElement, x: number, y: number, screenW: number): void {
+    if (layer.childElementCount > 90) return;
+    const b = document.createElement('i');
+    b.className = 'gbub';
+    const size = Math.max(4, Math.round(screenW * (0.006 + Math.random() * 0.006)));
+    b.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px;--rise:${Math.round(40 + Math.random() * 60)}px;--dx:${Math.round((Math.random() - 0.5) * 16)}px`;
+    b.addEventListener('animationend', () => b.remove());
+    layer.appendChild(b);
   }
 
   private tankSel: string | null = null;
@@ -959,6 +1016,14 @@ export class FishingUI {
     const f = this.tankSel ? this.app.progress.tank.find((x) => x.id === this.tankSel) : undefined;
     info.classList.toggle('hidden', !f);
     if (f) info.innerHTML = `<b>${f.name}</b>${f.aberrant ? ' <em>aberrant</em>' : ''} · ${f.weightKg.toFixed(2)} kg · worth ${f.value} ${COIN}`;
+  }
+
+  /** A fish for the tank: its 6-frame swim strip (tail wave, pulse, scuttle...), or the plain sprite if there is no strip. */
+  private fishFrames(spriteKey: string, name: string): string {
+    const strip = fishAnimUrl(spriteKey);
+    return strip
+      ? `<div class="fr"><img class="strip" src="${strip}" alt="${name}" /></div>`
+      : `<div class="fr still"><img src="${spriteUrlFromKey(spriteKey)}" alt="${name}" /></div>`;
   }
 
   private renderTankScreen(): void {
@@ -983,7 +1048,7 @@ export class FishingUI {
       .map((f) => {
         const kind = describeFish(f.spriteKey);
         const lane = swimLane(f.id, kind?.sizeScale ?? 0.75);
-        return `<div class="tf${f.aberrant ? ' ab' : ''}${f.id === this.tankSel ? ' sel' : ''}" data-fid="${f.id}" title="${f.name}" style="--y:${lane.top}%;--dur:${lane.dur}s;--delay:${lane.delay}s;--w:${lane.width.toFixed(1)}%"><div class="bob"><img src="${spriteUrlFromKey(f.spriteKey)}" alt="${f.name}" /></div></div>`;
+        return `<div class="tf${f.aberrant ? ' ab' : ''}${f.id === this.tankSel ? ' sel' : ''}" data-fid="${f.id}"${kind?.gills ? ` data-gill="${gillAnchor(f.spriteKey).join(',')}"` : ''} title="${f.name}" style="--y:${lane.top}%;--dur:${lane.dur}s;--delay:${lane.delay}s;--w:${lane.width.toFixed(1)}%;--fd:${lane.frameDelay}s;--cyc:${lane.cycle}s"><div class="bob">${this.fishFrames(f.spriteKey, f.name)}</div></div>`;
       })
       .join('');
     if (this.tankSel && !p.tank.some((x) => x.id === this.tankSel)) this.selectTankFish(null);

@@ -28,12 +28,32 @@ export const MAX_TANK = TANKS.length;
 export const tankOf = (level: number): TankLevel => TANKS[Math.min(MAX_TANK, Math.max(1, Math.round(level))) - 1];
 
 /** What a stored fish is, worked out from its sprite key ('fish-tilapia' or aberrant 'fish-ab-sardine-hollow'), so older saves work too. */
+export type Motion = 'swim' | 'pulse' | 'scuttle' | 'flap' | 'sway' | 'still';
+
+/** How each species moves in its animation strip. Must mirror KIND in tools/fish/animate_fish.py (everything else swims). */
+const MOTION: Record<string, Motion> = {
+  jellyfish: 'pulse', octopus: 'pulse', nautilus: 'pulse',
+  'hermit-crab': 'scuttle', 'cinder-crab': 'scuttle',
+  stingray: 'flap', 'obsidian-ray': 'flap', 'sea-turtle': 'flap',
+  seahorse: 'sway', 'leafy-sea-dragon': 'sway',
+  'pearl-clam': 'still',
+};
+export const motionOf = (speciesId: string): Motion => MOTION[speciesId] ?? 'swim';
+/** Which creatures breathe through gills and so let out the odd bubble: fish, rays and seahorses - not jellyfish, crabs, the turtle or the clam. */
+export const hasGills = (speciesId: string): boolean => {
+  const m = motionOf(speciesId);
+  return (m === 'swim' || m === 'sway' || speciesId === 'stingray' || speciesId === 'obsidian-ray') && speciesId !== 'sea-turtle';
+};
+
 export interface FishKind {
   speciesId: string;
   tier: number;
   aberrant: boolean;
   /** on-screen size multiplier from the species data (tilapia 0.75) */
   sizeScale: number;
+  motion: Motion;
+  /** does it blow the odd bubble out near its gills? */
+  gills: boolean;
 }
 
 export function describeFish(spriteKey: string): FishKind | null {
@@ -41,10 +61,10 @@ export function describeFish(spriteKey: string): FishKind | null {
     const key = spriteKey.slice('fish-ab-'.length);
     const ab = ABERRATIONS.find((a) => aberrationKey(a) === key);
     const base = ab ? SPECIES[ab.speciesId] : undefined;
-    return base ? { speciesId: base.id, tier: base.tier, aberrant: true, sizeScale: base.sizeScale } : null;
+    return base ? { speciesId: base.id, tier: base.tier, aberrant: true, sizeScale: base.sizeScale, motion: motionOf(base.id), gills: hasGills(base.id) } : null;
   }
   const sp = SPECIES[spriteKey.replace(/^fish-/, '')];
-  return sp ? { speciesId: sp.id, tier: sp.tier, aberrant: false, sizeScale: sp.sizeScale } : null;
+  return sp ? { speciesId: sp.id, tier: sp.tier, aberrant: false, sizeScale: sp.sizeScale, motion: motionOf(sp.id), gills: hasGills(sp.id) } : null;
 }
 
 export type TankCheck = { ok: true } | { ok: false; reason: string };
@@ -77,6 +97,10 @@ export interface SwimLane {
   delay: number;
   /** sprite width, % of the screen */
   width: number;
+  /** seconds for one full swim cycle (6 frames): fast swimmers beat quickly, slow ones lazily, big fish a little slower still */
+  cycle: number;
+  /** animation-delay for the frame strip, seconds (0 or negative, within one cycle): fish do not all flick their tails in step */
+  frameDelay: number;
 }
 
 export function swimLane(id: string, sizeScale: number): SwimLane {
@@ -87,6 +111,16 @@ export function swimLane(id: string, sizeScale: number): SwimLane {
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
   h = (h ^ (h >>> 15)) >>> 0;
   const dur = 16 + (h % 20);
+  // swim speed = 1 / dur: the quickest crossings (16 s) beat in 0.5 s, the slowest (36 s) in 1.1 s; size slows the beat a little
+  const speed = (36 - dur) / 20;
+  const cycle = Math.round((1.1 - 0.6 * speed) * (0.9 + 0.2 * Math.min(2, Math.max(0.5, sizeScale))) * 100) / 100;
   // >>> (unsigned) matters: a signed >> goes negative for half of all ids, which put fish off-screen and made the delay invalid CSS
-  return { top: 5 + ((h >>> 4) % 52), dur, delay: -((h >>> 9) % dur), width: Math.min(24, Math.max(6, 7 + sizeScale * 9)) };
+  return {
+    top: 5 + ((h >>> 4) % 52),
+    dur,
+    delay: -((h >>> 9) % dur),
+    width: Math.min(24, Math.max(6, 7 + sizeScale * 9)),
+    cycle,
+    frameDelay: -(((h >>> 13) % 1000) / 1000) * cycle,
+  };
 }

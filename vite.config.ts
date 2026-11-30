@@ -21,6 +21,8 @@ export default defineConfig(async () => {
       // Phaser is ~1.2 MB on its own: its own chunk means a game-code update does not force players to re-download it
       rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
       chunkSizeWarningLimit: 1500,
+    // never inline images as base64: the 142 fish animation strips (and other small PNGs) would bloat the JS bundle, and they only need to load when shown
+    assetsInlineLimit: 0,
     },
     server: { host: true },
     test: { environment: 'node', include: ['tests/**/*.test.ts'] },

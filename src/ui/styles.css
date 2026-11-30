@@ -334,14 +334,22 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .tank-empty-full b { font-size: 18px; }
 .tank-empty-full span { font-size: 13px; opacity: .9; }
 .tf { position: absolute; top: var(--y); left: 0; width: var(--w); cursor: pointer; animation: tswim var(--dur) ease-in-out var(--delay) infinite alternate; }
-.tf .bob { animation: tbob 3.2s ease-in-out infinite alternate; }
-.tf img { display: block; width: 100%; image-rendering: pixelated; animation: tflip calc(var(--dur) * 2) steps(1, end) var(--delay) infinite; }
-.tf.ab img { filter: drop-shadow(0 0 4px #c78bff) drop-shadow(0 0 8px rgba(184, 120, 255, .7)); }
-.tf.sel img { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(255,255,255,.9)); }
+.tf .bob { position: relative; animation: tbob 3.2s ease-in-out infinite alternate; }
+/* the frame strip: an overflow-hidden window onto a 6-frame strip that steps along (steps(6)); the window also does the left/right flip */
+.tf .fr { position: relative; overflow: hidden; aspect-ratio: 96 / 68; animation: tflip calc(var(--dur) * 2) steps(1, end) var(--delay) infinite; }
+.tf .fr img { display: block; width: 600%; max-width: none; image-rendering: pixelated; animation: fstrip var(--cyc, .66s) steps(6) var(--fd) infinite; }
+.tf .fr.still img { width: 100%; animation: none; }
+.tf.ab .fr { filter: drop-shadow(0 0 4px #c78bff) drop-shadow(0 0 8px rgba(184, 120, 255, .7)); }
+.tf.sel .fr { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(255,255,255,.9)); }
+/* gill bubbles: spawned by the page in tank space (see FishingUI.gillTick), so they stay where they were blown and rise on their own */
+.tank-gbubs { position: absolute; inset: 0; pointer-events: none; }
+.gbub { position: absolute; border: 1.5px solid rgba(228, 249, 255, .95); border-radius: 50%; transform: translate(-50%, -50%); animation: gbubrise 2.6s ease-out forwards; }
+@keyframes fstrip { to { transform: translateX(-100%); } }
+@keyframes gbubrise { from { opacity: .95; transform: translate(-50%, -50%) scale(.6); } 70% { opacity: .8; } to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% - var(--rise))) scale(1.15); } }
 @keyframes tswim { from { left: 1%; } to { left: calc(99% - var(--w)); } }
 @keyframes tbob { from { transform: translateY(-5px); } to { transform: translateY(6px); } }
 @keyframes tflip { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } 100% { transform: scaleX(-1); } }
-@media (prefers-reduced-motion: reduce) { .tf, .tf .bob, .tf img, .bub, .tank-light, .tankscr { animation: none; } .tf { left: calc(var(--y) * 1.6); } }
+@media (prefers-reduced-motion: reduce) { .tf, .tf .bob, .tf .fr, .tf .fr img, .bub, .gbub, .tank-light, .tankscr { animation: none; } .tf { left: calc(var(--y) * 1.6); } .gbub { display: none; } }
 .tank-side { min-width: 0; }
 .tank-list { max-height: 46vh; overflow-y: auto; text-align: left; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .trow { display: flex; align-items: center; gap: 8px; background: rgba(20, 38, 68, .9); border-radius: 10px; padding: 4px 8px; margin: 4px 0; }

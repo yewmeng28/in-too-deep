@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABERRATIONS, aberrationKey } from '../src/core/aberrations';
-import { describeFish, MAX_TANK, minTankFor, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
+import { describeFish, hasGills, MAX_TANK, minTankFor, motionOf, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
 import { ALL_SPECIES } from '../src/core/fishData';
 import type { CatchResult } from '../src/core/fishingTypes';
 import { Progress } from '../src/core/progression';
@@ -179,5 +179,52 @@ describe('swim lanes', () => {
     expect(swimLane('abc', 0.75)).toEqual(swimLane('abc', 0.75));
     const tops = new Set(Array.from({ length: 40 }, (_, i) => swimLane(`fish${i}`, 0.75).top));
     expect(tops.size).toBeGreaterThan(10);
+  });
+});
+
+describe('animation kinds and gills', () => {
+  it('gives each creature its kind of motion; aberrant forms move like their base species', () => {
+    expect(motionOf('perch')).toBe('swim');
+    expect(motionOf('jellyfish')).toBe('pulse');
+    expect(motionOf('hermit-crab')).toBe('scuttle');
+    expect(motionOf('stingray')).toBe('flap');
+    expect(motionOf('seahorse')).toBe('sway');
+    expect(motionOf('pearl-clam')).toBe('still');
+    expect(describeFish(`fish-ab-${firstAberrationOf('jellyfish')}`)?.motion).toBe('pulse');
+  });
+
+  it('only things that breathe through gills blow bubbles', () => {
+    for (const id of ['perch', 'koi', 'great-white', 'stingray', 'seahorse']) expect(hasGills(id), id).toBe(true);
+    for (const id of ['jellyfish', 'octopus', 'hermit-crab', 'pearl-clam', 'sea-turtle']) expect(hasGills(id), id).toBe(false);
+    expect(describeFish('fish-perch')?.gills).toBe(true);
+    expect(describeFish('fish-jellyfish')?.gills).toBe(false);
+  });
+
+  it('every motion kind is known to the animation strips (a sheet exists for every species)', () => {
+    for (const s of ALL_SPECIES) expect(['swim', 'pulse', 'scuttle', 'flap', 'sway', 'still']).toContain(motionOf(s.id));
+  });
+
+  it('staggers the frame timing per fish, always 0 or negative and bounded', () => {
+    for (let i = 0; i < 500; i++) {
+      const l = swimLane(`id${i}${Math.random()}`, 0.75);
+      expect(l.cycle).toBeGreaterThanOrEqual(0.4);
+      expect(l.cycle).toBeLessThanOrEqual(1.5);
+      expect(l.frameDelay).toBeLessThanOrEqual(0);
+      expect(l.frameDelay).toBeGreaterThan(-l.cycle);
+    }
+  });
+});
+
+describe('swim rate follows swim speed', () => {
+  it('faster crossings flick the tail faster; bigger fish beat a little slower', () => {
+    const lanes = Array.from({ length: 400 }, (_, i) => swimLane(`speed${i}`, 0.75));
+    const fast = lanes.filter((l) => l.dur <= 20);
+    const slow = lanes.filter((l) => l.dur >= 32);
+    expect(fast.length).toBeGreaterThan(5);
+    expect(slow.length).toBeGreaterThan(5);
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(avg(fast.map((l) => l.cycle))).toBeLessThan(avg(slow.map((l) => l.cycle)));
+    // same id => same speed, so only size differs
+    expect(swimLane('same', 2).cycle).toBeGreaterThan(swimLane('same', 0.5).cycle);
   });
 });

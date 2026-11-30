@@ -15,6 +15,15 @@ const SPOTS: { id: HarbourSpot; x: number; y: number; w: number; h: number }[] =
   { id: 'sign', x: 286, y: 146, w: 34, h: 34 },
 ];
 
+/** Always-visible signs so a new player can tell what each building is for (name, then what it does). */
+const LABELS: { x: number; y: number; icon: string; name: string; sub: string }[] = [
+  { x: 39, y: 30, icon: '🐟', name: 'FISH MARKET', sub: 'sell your fish' },
+  { x: 97, y: 55, icon: '🎣', name: 'GEAR SHOP', sub: 'buy better rods' },
+  { x: 143, y: 40, icon: '⛵', name: 'BOAT WORKSHOP', sub: 'boats & fish hold' },
+  { x: 188, y: 70, icon: '🔬', name: 'RESEARCH', sub: 'learn new skills' },
+  { x: 274, y: 36, icon: '⚓', name: 'SET SAIL', sub: 'go fishing' },
+];
+
 /**
  * Home base: the animated pixel harbour. Tap the boat / the signpost to choose where to fish; the
  * four shop buildings are placeholders for later phases ("coming soon").
@@ -62,6 +71,7 @@ export class HarbourScene extends Phaser.Scene {
     this.cloudsNear = this.add.tileSprite(-HARBOUR_PAD, 0, HARBOUR_SHEET_W, skyH, 'harbour-clouds-near').setOrigin(0).setDepth(-1);
     this.add.sprite(-HARBOUR_PAD, 0, 'harbour').setOrigin(0).setDepth(0).play('harbour-loop');
     this.hover = this.add.graphics().setDepth(5);
+    this.addLabels();
 
     for (const s of SPOTS) {
       const z = this.add.zone(s.x, s.y, s.w, s.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -75,6 +85,20 @@ export class HarbourScene extends Phaser.Scene {
       });
     }
     this.app.attachScene(this);
+  }
+
+  private addLabels(): void {
+    const g = this.add.graphics().setDepth(6.5);
+    for (const l of LABELS) {
+      const t = this.add
+        .text(l.x, l.y, `${l.icon} ${l.name}\n${l.sub}`, { fontFamily: 'ui-rounded, system-ui, sans-serif', fontSize: '6px', fontStyle: 'bold', color: '#ffffff', align: 'center', lineSpacing: 1 })
+        .setOrigin(0.5, 0)
+        .setDepth(7)
+        .setResolution(4); // crisp when the camera zooms the 6 px text up
+      const b = t.getBounds();
+      g.fillStyle(0x0b1c30, 0.78).fillRoundedRect(b.x - 3, b.y - 2, b.width + 6, b.height + 4, 3);
+      g.lineStyle(1, 0xffe27a, 0.7).strokeRoundedRect(b.x - 3, b.y - 2, b.width + 6, b.height + 4, 3);
+    }
   }
 
   update(time: number, deltaMs: number): void {

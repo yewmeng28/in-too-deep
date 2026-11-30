@@ -70,6 +70,7 @@ try {
   await app(() => window.__fishing.app.progress.recordCatch({ speciesId: 'tilapia', speciesName: 'Tilapia', weightKg: 1.2, hookQuality: 'GOOD', spriteKey: 'fish-tilapia', tier: 1, rarity: 'COMMON' }));
   await app(() => window.__fishing.app.ui.openMarket());
   await page.waitForSelector('[data-id="sellAll"]', { state: 'visible' });
+  await shot('02h-fish-market');
   const coinsBefore = await app(() => window.__fishing.app.progress.coins);
   await page.locator('[data-id="sellAll"]').tap({ force: true });
   check((await app(() => window.__fishing.app.progress.coins)) > coinsBefore, 'selling the hold pays coins');

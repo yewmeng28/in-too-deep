@@ -144,7 +144,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay hidden" data-id="logOv">
+      <div class="overlay hidden bg-collection" data-id="logOv">
         <div class="panel wide"><h2>Collection <span class="small" data-id="logSummary"></span></h2>
           <div class="row tight tabs">
             <button class="btn tab on" data-tab="fish">🐟 FISH</button>
@@ -158,7 +158,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay hidden" data-id="marketOv">
+      <div class="overlay hidden bg-market" data-id="marketOv">
         <div class="panel wide"><h2>Fish Market <span class="small" data-id="marketCoins"></span></h2>
           <p class="small">Sell your catch for coins, then spend them at the Gear Shop.</p>
           <div class="hold-list" data-id="holdList"></div>
@@ -170,7 +170,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay hidden" data-id="gearOv">
+      <div class="overlay hidden bg-gear" data-id="gearOv">
         <div class="panel wide"><h2>Gear Shop <span class="small" data-id="gearCoins"></span></h2>
           <p class="small">A better rod reels faster and strains the line less. Higher-level rods also open up harder fishing spots.</p>
           <div class="gear-list" data-id="gearList"></div>
@@ -181,7 +181,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay hidden" data-id="boatOv">
+      <div class="overlay hidden bg-boat" data-id="boatOv">
         <div class="panel wide"><h2>Boat Workshop <span class="small" data-id="boatCoins"></span></h2>
           <p class="small">A better boat reaches farther waters (the late game needs the right boat and the fish). A bigger hold carries more catch before you must sell.</p>
           <div class="row tight tabs">
@@ -196,7 +196,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay hidden" data-id="researchOv">
+      <div class="overlay hidden bg-research" data-id="researchOv">
         <div class="panel wide"><h2>Research Journal <span class="small" data-id="rpBalance"></span></h2>
           <p class="small">Landing fish earns research points – more for harder fish, a first-ever species and new aberrations. Spend them on permanent techniques.</p>
           <div class="tech-list" data-id="techList"></div>
@@ -204,7 +204,7 @@ export class FishingUI {
         </div>
       </div>
 
-      <div class="overlay hidden" data-id="destOv">
+      <div class="overlay hidden bg-chart" data-id="destOv">
         <div class="panel wide"><h2>Where to?</h2>
           <div class="dest-grid" data-id="destGrid"></div>
           <button class="btn" data-id="destClose">BACK TO HARBOUR</button>

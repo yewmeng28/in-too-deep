@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FishFightSystem } from '../src/core/FishFightSystem';
 import { SPECIES } from '../src/core/fishData';
 import type { CatchResult } from '../src/core/fishingTypes';
-import { LOCATIONS, getLocation } from '../src/core/locations';
-import { GEAR, MAX_GEAR, NO_GEAR, Progress, gearOf, gearStats, sellValue } from '../src/core/progression';
+import { LOCATIONS, getLocation, pickCatch, rarityOf } from '../src/core/locations';
+import { GEAR, MAX_GEAR, NO_GEAR, Progress, gearOf, gearStats, requirementText, sailCheck, sellValue } from '../src/core/progression';
 import { seededRng } from '../src/core/rng';
 import { input, makeSession, run } from './helpers';
 
@@ -25,9 +25,9 @@ const fish = (over: Partial<CatchResult> = {}): CatchResult => ({
 });
 
 describe('gear', () => {
-  it('has five levels that only ever get better and more expensive', () => {
-    expect(GEAR.length).toBe(5);
-    expect(MAX_GEAR).toBe(5);
+  it('has seven levels that only ever get better and more expensive', () => {
+    expect(GEAR.length).toBe(7);
+    expect(MAX_GEAR).toBe(7);
     expect(GEAR[0].cost).toBe(0);
     for (let i = 1; i < GEAR.length; i++) {
       expect(GEAR[i].level).toBe(i + 1);
@@ -39,7 +39,7 @@ describe('gear', () => {
 
   it('gearOf clamps, and the beginner rod changes nothing', () => {
     expect(gearOf(0).level).toBe(1);
-    expect(gearOf(99).level).toBe(5);
+    expect(gearOf(99).level).toBe(7);
     expect(gearStats(1)).toEqual(NO_GEAR);
   });
 });
@@ -137,10 +137,10 @@ describe('Progress', () => {
     while (p.buyNextGear()) {
       /* keep upgrading */
     }
-    expect(p.gearLevel).toBe(5);
+    expect(p.gearLevel).toBe(7);
     expect(p.nextGear).toBeNull();
     expect(p.buyNextGear()).toBe(false);
-    expect(p.coins).toBe(1_000_000 - GEAR[2].cost - GEAR[3].cost - GEAR[4].cost);
+    expect(p.coins).toBe(1_000_000 - GEAR.slice(2).reduce((a, g) => a + g.cost, 0));
   });
 
   it('persists across sessions', () => {
@@ -171,7 +171,7 @@ describe('Progress', () => {
     expect(new Progress(store('{not json')).coins).toBe(0);
     const weird = new Progress(store(JSON.stringify({ coins: -50, gearLevel: 99, totalCaught: 'x', hold: 'no' })));
     expect(weird.coins).toBe(0);
-    expect(weird.gearLevel).toBe(5);
+    expect(weird.gearLevel).toBe(7);
     expect(weird.totalCaught).toBe(0);
     expect(weird.hold.length).toBe(0);
     const boom = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
@@ -251,5 +251,104 @@ describe('unlocking locations', () => {
       /* upgrade */
     }
     expect(LOCATIONS.every((l) => p.isUnlocked(l))).toBe(true);
+  });
+});
+
+describe('sailing checks (shared by the app and the destination cards)', () => {
+  const p = () => new Progress(store());
+
+  it('lets you sail to an open location, and refuses a locked one with a message that says what is missing', () => {
+    const fresh = p();
+    expect(sailCheck(getLocation('stillwater'), fresh)).toEqual({ ok: true });
+    const r = sailCheck(getLocation('atlantis'), fresh);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.message).toContain('Sunken Atlantis is locked');
+      expect(r.message).toContain('200 fish');
+      expect(r.message).toContain('Atlantean Rod');
+    }
+  });
+
+  it('the requirement text shows live progress, capped at the target', () => {
+    const q = p();
+    for (let i = 0; i < 12; i++) q.recordCatch(fish());
+    const txt = requirementText(getLocation('mistveil'), q.unlockStatus(getLocation('mistveil')));
+    expect(txt).toContain('12/25');
+    expect(txt).toContain('Carbon Rod');
+    for (let i = 0; i < 30; i++) q.recordCatch(fish());
+    expect(requirementText(getLocation('mistveil'), q.unlockStatus(getLocation('mistveil')))).toContain('25/25');
+  });
+
+  it('a purchase or a catch can flip the answer from refused to allowed', () => {
+    const q = p();
+    const dw = getLocation('driftwood');
+    expect(sailCheck(dw, q).ok).toBe(false);
+    q.grant(GEAR[1].cost);
+    q.buyNextGear();
+    expect(sailCheck(dw, q).ok).toBe(true);
+  });
+});
+
+describe('pacing: the two unlock routes stay comparable', () => {
+  // average coins a catch is worth at each location (Monte Carlo over the real species tables, rarity and aberration rolls)
+  const avg: Record<string, number> = {};
+  for (const loc of LOCATIONS) {
+    const rng = seededRng(11);
+    let total = 0;
+    const N = 4000;
+    for (let i = 0; i < N; i++) {
+      const sp = pickCatch(loc, rng);
+      const w = sp.weightRangeKg[0] + (sp.weightRangeKg[1] - sp.weightRangeKg[0]) * rng.next();
+      total += sellValue({
+        tier: sp.tier,
+        weightKg: w,
+        speciesId: sp.id,
+        rarity: sp.aberration ? 'ABERRANT' : rarityOf(loc, sp.id),
+        aberration: sp.aberration ? { key: sp.id, name: sp.name, trait: '', baseSpeciesId: sp.aberration.baseSpeciesId } : undefined,
+      });
+    }
+    avg[loc.id] = total / N;
+  }
+
+  /** a player who sells every catch and buys the next rod the moment they can afford it, fishing at the richest open spot */
+  function greedySeller(): Record<string, number> {
+    let coins = 0;
+    let gear = 1;
+    let catches = 0;
+    const viaGear: Record<string, number> = {};
+    while (catches < 800) {
+      const open = LOCATIONS.filter((l) => catches >= l.unlock.fish || gear >= l.unlock.gear);
+      const best = open.sort((a, b) => avg[b.id] - avg[a.id])[0];
+      coins += avg[best.id];
+      catches++;
+      while (gear < GEAR.length && coins >= GEAR[gear].cost) {
+        coins -= GEAR[gear].cost;
+        gear++;
+      }
+      for (const l of LOCATIONS) if (viaGear[l.id] === undefined && gear >= l.unlock.gear) viaGear[l.id] = catches;
+    }
+    return viaGear;
+  }
+
+  it('pays more per catch the deeper you go', () => {
+    const order = ['stillwater', 'driftwood', 'mistveil', 'trench', 'cinder', 'atlantis'];
+    for (let i = 1; i < order.length; i++) expect(avg[order[i]]).toBeGreaterThan(avg[order[i - 1]]);
+  });
+
+  it('buying your way in is never trivially faster or slower than just fishing your way in', () => {
+    const viaGear = greedySeller();
+    for (const l of LOCATIONS.filter((x) => x.unlock.fish > 0)) {
+      const ratio = viaGear[l.id] / l.unlock.fish;
+      expect(ratio).toBeGreaterThan(0.6); // gear route is not a shortcut that makes the catch count pointless …
+      expect(ratio).toBeLessThan(1.3); // … and not a wall that makes the gear route pointless
+    }
+  });
+
+  it('every location is reachable by gear alone (no dead ends), and each rod level opens one stage', () => {
+    const viaGear = greedySeller();
+    for (const l of LOCATIONS) expect(viaGear[l.id]).toBeDefined();
+    const needs = LOCATIONS.map((l) => l.unlock.gear);
+    expect(Math.max(...needs)).toBe(MAX_GEAR);
+    for (let i = 1; i < needs.length; i++) expect(needs[i] - needs[i - 1]).toBeLessThanOrEqual(1);
   });
 });

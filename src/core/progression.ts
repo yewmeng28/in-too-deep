@@ -17,10 +17,12 @@ export interface GearLevel {
 
 export const GEAR: readonly GearLevel[] = [
   { level: 1, name: 'Beginner Rod', cost: 0, reelSpeed: 1, tension: 1, blurb: 'A plain rod and a thin line.' },
-  { level: 2, name: 'Fiberglass Rod', cost: 150, reelSpeed: 1.12, tension: 0.92, blurb: 'Springier, with a sturdier line.' },
-  { level: 3, name: 'Carbon Rod', cost: 450, reelSpeed: 1.25, tension: 0.84, blurb: 'Light, stiff and strong.' },
-  { level: 4, name: 'Deep-Sea Rod', cost: 1200, reelSpeed: 1.38, tension: 0.76, blurb: 'Built for big, heavy fish.' },
-  { level: 5, name: 'Atlantean Rod', cost: 3000, reelSpeed: 1.5, tension: 0.68, blurb: 'Forged from the drowned city\'s own gold.' },
+  { level: 2, name: 'Fiberglass Rod', cost: 250, reelSpeed: 1.1, tension: 0.93, blurb: 'Springier, with a sturdier line.' },
+  { level: 3, name: 'Carbon Rod', cost: 900, reelSpeed: 1.2, tension: 0.86, blurb: 'Light, stiff and strong.' },
+  { level: 4, name: 'Titanium Rod', cost: 1750, reelSpeed: 1.3, tension: 0.8, blurb: 'Takes cold and punishment without flexing.' },
+  { level: 5, name: 'Deep-Sea Rod', cost: 8500, reelSpeed: 1.4, tension: 0.74, blurb: 'Built for big, heavy fish.' },
+  { level: 6, name: 'Obsidian Rod', cost: 15000, reelSpeed: 1.5, tension: 0.68, blurb: 'Volcanic glass: nothing burns it through.' },
+  { level: 7, name: 'Atlantean Rod', cost: 37000, reelSpeed: 1.6, tension: 0.62, blurb: 'Forged from the drowned city\'s own gold.' },
 ];
 export const MAX_GEAR = GEAR.length;
 export const gearOf = (level: number): GearLevel => GEAR[Math.min(MAX_GEAR, Math.max(1, Math.round(level))) - 1];
@@ -185,6 +187,21 @@ export class Progress {
   unlockedIds(locs: readonly (Pick<LocationDef, 'unlock'> & { id: string })[]): Set<string> {
     return new Set(locs.filter((l) => this.isUnlocked(l)).map((l) => l.id));
   }
+}
+
+/** Human-readable "what do I need" line for a locked location (UI cards and the sailing toast share it). */
+export function requirementText(loc: Pick<LocationDef, 'unlock'>, st: UnlockStatus): string {
+  const rod = gearOf(loc.unlock.gear);
+  return `Catch ${st.fishNeed} fish (${Math.min(st.fishHave, st.fishNeed)}/${st.fishNeed}) or own the ${rod.name} (rod level ${st.gearNeed}; you have ${st.gearHave})`;
+}
+
+export type SailCheck = { ok: true } | { ok: false; message: string };
+
+/** Can the player sail to this location right now? (The app calls this before any travel.) */
+export function sailCheck(loc: Pick<LocationDef, 'unlock' | 'name'>, progress: Progress): SailCheck {
+  const st = progress.unlockStatus(loc);
+  if (st.unlocked) return { ok: true };
+  return { ok: false, message: `${loc.name} is locked – ${requirementText(loc, st)}.` };
 }
 
 function safeStorage(): Store | undefined {

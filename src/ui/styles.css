@@ -197,7 +197,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .hold-row span { font-size: 12px; opacity: .85; }
 .hold-row .val { font-weight: 800; color: #ffd24a; opacity: 1; }
 .hold-row.weird { border: 1px solid #b878ff; background: rgba(38,18,70,.9); }
-.gear-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8px 0 12px; }
+.gear-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; margin: 8px 0 12px; max-height: 52vh; overflow-y: auto; }
 .gear-card { display: flex; flex-direction: column; gap: 3px; text-align: left; background: rgba(20,38,68,.9); border: 2px solid rgba(255,255,255,.2); border-radius: 12px; padding: 8px; }
 .gear-card.owned { border-color: #3fd17f; }
 .gear-card.next { border-color: #ffcf4a; box-shadow: 0 0 14px rgba(255,207,74,.45); }
@@ -205,4 +205,3 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 .gear-card .tag { font-size: 11px; opacity: .85; }
 .gear-card .meta { font-size: 10px; opacity: .7; }
 .gear-card .unlocks { font-size: 10px; color: #9fd0ff; margin-top: auto; }
-@media (max-width: 900px) { .gear-list { grid-template-columns: repeat(2, 1fr); } }

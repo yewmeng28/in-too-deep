@@ -7,7 +7,7 @@ import { CalibrationUI } from './CalibrationUI';
 
 import { aberrantSpriteUrl, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
-import { GEAR, gearOf } from '../core/progression';
+import { GEAR, requirementText } from '../core/progression';
 import { LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
 import { SPECIES } from '../core/fishData';
 import type { HarbourSpot } from '../scenes/HarbourScene';
@@ -650,10 +650,7 @@ export class FishingUI {
         })
         .join('');
       const st = this.app.progress.unlockStatus(loc);
-      const need = gearOf(loc.unlock.gear);
-      const req = st.unlocked
-        ? ''
-        : `<span class="req">🔒 Catch ${st.fishNeed} fish (${Math.min(st.fishHave, st.fishNeed)}/${st.fishNeed}) <b>or</b> own the ${need.name} (rod level ${st.gearNeed}; you have ${st.gearHave})</span>`;
+      const req = st.unlocked ? '' : `<span class="req">🔒 ${requirementText(loc, st)}</span>`;
       card.classList.toggle('locked', !st.unlocked);
       card.innerHTML = `
         <div class="thumbwrap"><img class="thumb" src="${scenePreviewUrl(loc.id)}" alt="" />${st.unlocked ? '' : '<div class="lock">🔒</div>'}</div>

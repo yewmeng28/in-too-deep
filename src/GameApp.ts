@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { CANVAS_H, CANVAS_W, type DevFlags } from './config';
 import { DEFAULT_SESSION_CONFIG, FishingSession, type SessionSnapshot } from './core/FishingSession';
 import { DEFAULT_LOCATION, getLocation, LOCATIONS, type LocationDef } from './core/locations';
-import { gearStats, Progress } from './core/progression';
+import { gearStats, Progress, sailCheck } from './core/progression';
 import { Codex } from './core/codex';
 import type { CatchResult } from './core/fishingTypes';
 import { mathRng, seededRng } from './core/rng';
@@ -142,8 +142,9 @@ export class GameApp {
   /** Sail out to a fishing location (fade, switch scene). */
   travelToLocation(id: string): void {
     const loc = getLocation(id);
-    if (!this.progress.isUnlocked(loc)) {
-      this.ui.toast(`${loc.name} is locked – catch more fish or upgrade your rod.`);
+    const check = sailCheck(loc, this.progress);
+    if (!check.ok) {
+      this.ui.toast(check.message, 5200);
       return;
     }
     this.transition(() => {

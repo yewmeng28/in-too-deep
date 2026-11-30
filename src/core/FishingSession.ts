@@ -94,6 +94,9 @@ export class FishingSession {
   gear: GearStats = NO_GEAR;
   /** dev override of the bite timing (?fast=1) – wins over the location's own timing */
   biteOverride: BiteConfig | null = null;
+  /** research: multiplies the wait for a bite (<1 = sooner) and the chance of an aberrant catch (set by the app) */
+  biteDelayMult = 1;
+  aberrantMult = 1;
   aim: AimState = defaultAim();
   castProgress = 0;
   hookQuality: HookQuality | null = null;
@@ -131,8 +134,8 @@ export class FishingSession {
   setLocation(loc: LocationDef): void {
     this.resetToIdle();
     this.location = loc;
-    this.biting.configure(this.biteOverride ?? { minDelay: loc.biteDelay[0], maxDelay: loc.biteDelay[1], hints: loc.hints });
-    this.species = pickCatch(loc, this.rng);
+    this.biting.configure(this.biteOverride ?? { minDelay: loc.biteDelay[0] * this.biteDelayMult, maxDelay: loc.biteDelay[1] * this.biteDelayMult, hints: loc.hints });
+    this.species = pickCatch(loc, this.rng, this.aberrantMult);
   }
 
   /** Abandon whatever is happening (leaving for the harbour, switching location). */
@@ -256,7 +259,7 @@ export class FishingSession {
 
   private beginCast(gesturePower?: number): void {
     // decide what is down there before the line even lands (deterministic per cast under a seeded RNG)
-    if (this.location) this.species = pickCatch(this.location, this.rng);
+    if (this.location) this.species = pickCatch(this.location, this.rng, this.aberrantMult);
     this.aim = this.casting.resolveCast(this.aim, gesturePower);
     this.castProgress = 0;
     this.hookQuality = null;

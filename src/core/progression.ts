@@ -1,3 +1,4 @@
+import { clampLevel, nextCost, perksFor, techniqueById, TECHNIQUES, type Perks, type TechniqueId, type TechniqueLevels } from './research';
 import { SPECIES } from './fishData';
 import type { CatchResult } from './fishingTypes';
 import type { LocationDef } from './locations';
@@ -35,12 +36,53 @@ export interface GearStats {
   tension: number;
   /** metres the rod casts at full power */
   reachM: number;
+  /** >1 = fish tire faster (research) */
+  staminaDrain: number;
 }
 export const gearStats = (level: number): GearStats => {
   const g = gearOf(level);
-  return { reelSpeed: g.reelSpeed, tension: g.tension, reachM: g.reachM };
+  return { reelSpeed: g.reelSpeed, tension: g.tension, reachM: g.reachM, staminaDrain: 1 };
 };
-export const NO_GEAR: GearStats = { reelSpeed: 1, tension: 1, reachM: 30 };
+export const NO_GEAR: GearStats = { reelSpeed: 1, tension: 1, reachM: 30, staminaDrain: 1 };
+
+/** The rod's stats with the player's research applied (what the fishing session actually uses). */
+export function effectiveGear(level: number, perks: Perks): GearStats {
+  const g = gearStats(level);
+  return { ...g, reelSpeed: g.reelSpeed * perks.reelSpeed, tension: g.tension * perks.lineStrain, staminaDrain: perks.staminaDrain };
+}
+
+// ------------------------------------------------------------------ boat + hold
+export interface BoatLevel {
+  level: number;
+  name: string;
+  cost: number;
+  blurb: string;
+}
+/** The boat gates the far locations: the late game needs the right hull as well as the fish. */
+export const BOATS: readonly BoatLevel[] = [
+  { level: 1, name: 'Rowboat', cost: 0, blurb: 'Two oars and plenty of optimism. Fine for the nearby waters.' },
+  { level: 2, name: 'Skiff', cost: 1500, blurb: 'A small outboard that can cross to the cold fjord and the lantern lagoon.' },
+  { level: 3, name: 'Trawler', cost: 8000, blurb: 'A deep-water hull with a winch. Reaches the trench and the caldera.' },
+  { level: 4, name: 'Deep Cruiser', cost: 30000, blurb: 'Pressure-rated and gold-trimmed: the only way down to Atlantis.' },
+];
+export const MAX_BOAT = BOATS.length;
+export const boatOf = (level: number): BoatLevel => BOATS[Math.min(MAX_BOAT, Math.max(1, Math.round(level))) - 1];
+
+export interface HoldLevel {
+  level: number;
+  name: string;
+  /** how many fish the hold takes before the next catch has to be let go */
+  capacity: number;
+  cost: number;
+}
+export const HOLDS: readonly HoldLevel[] = [
+  { level: 1, name: 'Bucket', capacity: 12, cost: 0 },
+  { level: 2, name: 'Ice Box', capacity: 20, cost: 150 },
+  { level: 3, name: 'Cooler Hold', capacity: 32, cost: 700 },
+  { level: 4, name: 'Refrigerated Hold', capacity: 50, cost: 3000 },
+];
+export const MAX_HOLD_LEVEL = HOLDS.length;
+export const holdOf = (level: number): HoldLevel => HOLDS[Math.min(MAX_HOLD_LEVEL, Math.max(1, Math.round(level))) - 1];
 
 // ------------------------------------------------------------------ casting distance
 /** the shortest cast, metres (power 0) */
@@ -78,9 +120,16 @@ export interface HoldItem {
 interface ProgressData {
   coins: number;
   gearLevel: number;
+  boatLevel: number;
+  holdLevel: number;
   totalCaught: number;
   hold: HoldItem[];
+  researchPoints: number;
+  techniques: TechniqueLevels;
 }
+
+/** What recordCatch did with a landed fish. */
+export type CatchRecord = HoldItem & { kept: boolean };
 
 const KEY = 'itd.progress.v1';
 /** sanity cap when loading a (possibly hand-edited) save; far above anything a real hold reaches */
@@ -93,10 +142,14 @@ export interface UnlockStatus {
   fishNeed: number;
   gearHave: number;
   gearNeed: number;
+  boatHave: number;
+  boatNeed: number;
+  /** late/end-game spots: the rod is no shortcut - you need the fish AND the boat */
+  strict: boolean;
 }
 
 export class Progress {
-  private data: ProgressData = { coins: 0, gearLevel: 1, totalCaught: 0, hold: [] };
+  private data: ProgressData = { coins: 0, gearLevel: 1, boatLevel: 1, holdLevel: 1, totalCaught: 0, hold: [], researchPoints: 0, techniques: {} };
   /** dev switch (?unlockall): everything is open */
   unlockAll = false;
 
@@ -108,9 +161,18 @@ export class Progress {
         this.data = {
           coins: Math.max(0, Math.floor(Number(d.coins) || 0)),
           gearLevel: Math.min(MAX_GEAR, Math.max(1, Math.floor(Number(d.gearLevel) || 1))),
+          boatLevel: Math.min(MAX_BOAT, Math.max(1, Math.floor(Number(d.boatLevel) || 1))),
+          holdLevel: Math.min(MAX_HOLD_LEVEL, Math.max(1, Math.floor(Number(d.holdLevel) || 1))),
           totalCaught: Math.max(0, Math.floor(Number(d.totalCaught) || 0)),
+          // never trim a hold the player already has (an old save may hold more than today's capacity)
           hold: Array.isArray(d.hold) ? d.hold.filter((h) => h && typeof h.value === 'number').slice(0, MAX_HOLD) : [],
+          researchPoints: Math.max(0, Math.floor(Number(d.researchPoints) || 0)),
+          techniques: {},
         };
+        for (const t of TECHNIQUES) {
+          const lv = clampLevel(t, (d.techniques as TechniqueLevels | undefined)?.[t.id]);
+          if (lv > 0) this.data.techniques[t.id] = lv;
+        }
       }
     } catch {
       /* corrupt or unavailable storage → fresh progress */
@@ -128,6 +190,39 @@ export class Progress {
   }
   get totalCaught(): number {
     return this.data.totalCaught;
+  }
+  get boatLevel(): number {
+    return this.data.boatLevel;
+  }
+  get boat(): BoatLevel {
+    return boatOf(this.data.boatLevel);
+  }
+  get nextBoat(): BoatLevel | null {
+    return this.data.boatLevel >= MAX_BOAT ? null : boatOf(this.data.boatLevel + 1);
+  }
+  get holdLevel(): number {
+    return this.data.holdLevel;
+  }
+  get holdSpec(): HoldLevel {
+    return holdOf(this.data.holdLevel);
+  }
+  get nextHold(): HoldLevel | null {
+    return this.data.holdLevel >= MAX_HOLD_LEVEL ? null : holdOf(this.data.holdLevel + 1);
+  }
+  get holdCapacity(): number {
+    return this.holdSpec.capacity;
+  }
+  get holdFull(): boolean {
+    return this.data.hold.length >= this.holdCapacity;
+  }
+  get researchPoints(): number {
+    return this.data.researchPoints;
+  }
+  get perks(): Perks {
+    return perksFor(this.data.techniques);
+  }
+  techniqueLevel(id: TechniqueId): number {
+    return this.data.techniques[id] ?? 0;
   }
   get hold(): readonly HoldItem[] {
     return this.data.hold;
@@ -147,13 +242,18 @@ export class Progress {
     }
   }
 
-  /** A fish was landed: it counts towards unlocks and goes into the hold. Returns what it is worth. */
-  recordCatch(c: CatchResult): HoldItem {
-    const item: HoldItem = { name: c.speciesName, weightKg: c.weightKg, value: sellValue(c), aberrant: !!c.aberration, spriteKey: c.spriteKey };
+  /**
+   * A fish was landed: it always counts towards unlocks, but it only goes into the hold if there is room (otherwise it is let go
+   * and pays nothing). Returns what it is worth and whether it was kept.
+   */
+  recordCatch(c: CatchResult): CatchRecord {
+    const value = Math.max(1, Math.round(sellValue(c) * this.perks.sellValue));
+    const item: HoldItem = { name: c.speciesName, weightKg: c.weightKg, value, aberrant: !!c.aberration, spriteKey: c.spriteKey };
     this.data.totalCaught++;
-    this.data.hold.push(item);
+    const kept = !this.holdFull;
+    if (kept) this.data.hold.push(item);
     this.save();
-    return item;
+    return { ...item, kept };
   }
 
   /** Sell everything in the hold. Returns the coins earned. */
@@ -180,6 +280,57 @@ export class Progress {
     return true;
   }
 
+  canBuyBoat(): boolean {
+    const n = this.nextBoat;
+    return !!n && this.data.coins >= n.cost;
+  }
+
+  buyNextBoat(): boolean {
+    const n = this.nextBoat;
+    if (!n || this.data.coins < n.cost) return false;
+    this.data.coins -= n.cost;
+    this.data.boatLevel = n.level;
+    this.save();
+    return true;
+  }
+
+  canBuyHold(): boolean {
+    const n = this.nextHold;
+    return !!n && this.data.coins >= n.cost;
+  }
+
+  buyNextHold(): boolean {
+    const n = this.nextHold;
+    if (!n || this.data.coins < n.cost) return false;
+    this.data.coins -= n.cost;
+    this.data.holdLevel = n.level;
+    this.save();
+    return true;
+  }
+
+  /** Add research points (earned by landing fish). */
+  addResearch(points: number): void {
+    this.data.researchPoints += Math.max(0, Math.floor(points));
+    this.save();
+  }
+
+  canBuyTechnique(id: TechniqueId): boolean {
+    const t = techniqueById(id);
+    const cost = t ? nextCost(t, this.techniqueLevel(id)) : null;
+    return cost !== null && this.data.researchPoints >= cost;
+  }
+
+  /** Spend research points on the next level of a technique. */
+  buyTechnique(id: TechniqueId): boolean {
+    const t = techniqueById(id);
+    if (!t || !this.canBuyTechnique(id)) return false;
+    const lv = this.techniqueLevel(id);
+    this.data.researchPoints -= nextCost(t, lv)!;
+    this.data.techniques[id] = lv + 1;
+    this.save();
+    return true;
+  }
+
   /** dev helper */
   grant(coins: number): void {
     this.data.coins += Math.max(0, Math.floor(coins));
@@ -190,10 +341,25 @@ export class Progress {
     const u = loc.unlock;
     const byFish = this.data.totalCaught >= u.fish;
     const byGear = this.data.gearLevel >= u.gear;
-    return { unlocked: this.unlockAll || byFish || byGear, fishHave: this.data.totalCaught, fishNeed: u.fish, gearHave: this.data.gearLevel, gearNeed: u.gear };
+    const byBoat = this.data.boatLevel >= u.boat;
+    const strict = !!u.strict;
+    const open = strict ? byFish && byBoat : (byFish || byGear) && byBoat;
+    return {
+      unlocked: this.unlockAll || open,
+      fishHave: this.data.totalCaught,
+      fishNeed: u.fish,
+      gearHave: this.data.gearLevel,
+      gearNeed: u.gear,
+      boatHave: this.data.boatLevel,
+      boatNeed: u.boat,
+      strict,
+    };
   }
 
-  /** A location opens when you have caught enough fish OR own strong enough gear. */
+  /**
+   * Early and mid spots open with enough fish OR a strong enough rod, and the right boat. The late and end-game spots (strict) need
+   * enough fish AND the right boat - no rod shortcut.
+   */
   isUnlocked(loc: Pick<LocationDef, 'unlock'>): boolean {
     return this.unlockStatus(loc).unlocked;
   }
@@ -205,8 +371,13 @@ export class Progress {
 
 /** Human-readable "what do I need" line for a locked location (UI cards and the sailing toast share it). */
 export function requirementText(loc: Pick<LocationDef, 'unlock'>, st: UnlockStatus): string {
+  const fish = `Catch ${st.fishNeed} fish (${Math.min(st.fishHave, st.fishNeed)}/${st.fishNeed})`;
+  const boat = boatOf(st.boatNeed).name;
+  const haveBoat = st.boatHave >= st.boatNeed;
+  if (st.strict) return `${fish} and own the ${boat}${haveBoat ? '' : ` (you have the ${boatOf(st.boatHave).name})`}`;
   const rod = gearOf(loc.unlock.gear);
-  return `Catch ${st.fishNeed} fish (${Math.min(st.fishHave, st.fishNeed)}/${st.fishNeed}) or own the ${rod.name} (rod level ${st.gearNeed}; you have ${st.gearHave})`;
+  const base = `${fish} or own the ${rod.name} (rod level ${st.gearNeed}; you have ${st.gearHave})`;
+  return st.boatNeed > 1 ? `${base}, and own the ${boat}${haveBoat ? '' : ` (you have the ${boatOf(st.boatHave).name})`}` : base;
 }
 
 export type SailCheck = { ok: true } | { ok: false; message: string };

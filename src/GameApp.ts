@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { CANVAS_H, CANVAS_W, type DevFlags } from './config';
 import { DEFAULT_SESSION_CONFIG, FishingSession, type SessionSnapshot } from './core/FishingSession';
 import { DEFAULT_LOCATION, getLocation, LOCATIONS, type LocationDef } from './core/locations';
-import { gearStats, Progress, sailCheck } from './core/progression';
+import type { HookConfig } from './core/HookingSystem';
+import { effectiveGear, Progress, sailCheck } from './core/progression';
+import { researchPointsFor, type TechniqueId } from './core/research';
 import { Codex } from './core/codex';
 import type { CatchResult } from './core/fishingTypes';
 import { mathRng, seededRng } from './core/rng';
@@ -27,6 +29,10 @@ export class GameApp {
   readonly progress = new Progress();
   /** coins the most recent catch is worth (for the catch card) */
   lastCatchValue = 0;
+  /** false when the hold was full and the most recent catch had to be let go */
+  lastCatchKept = true;
+  /** research points the most recent catch earned */
+  lastResearchGain = 0;
   /** true when the most recent catch was the first of its aberration (drives the NEW DISCOVERY badge) */
   lastCatchIsNew = false;
   readonly motion = new MotionController();
@@ -52,7 +58,8 @@ export class GameApp {
     if (flags.fast) this.session.biteOverride = { minDelay: 1, maxDelay: 2, hints: [1, 1] };
     if (flags.unlockAll) this.progress.unlockAll = true;
     if (flags.coins > 0) this.progress.grant(flags.coins);
-    this.session.gear = gearStats(this.progress.gearLevel);
+    this.baseHook = this.session.hooking.cfg;
+    this.applyLoadout();
     this.session.setLocation(this.location);
     this.settings = loadSettings();
     this.applySettings();
@@ -101,12 +108,28 @@ export class GameApp {
     }
   }
 
+  private baseHook!: HookConfig;
+
+  /** Turn the player's rod and research into what the fishing session uses. Call after any purchase. */
+  applyLoadout(): void {
+    const perks = this.progress.perks;
+    this.session.gear = effectiveGear(this.progress.gearLevel, perks);
+    this.session.hooking.cfg = { ...this.baseHook, perfectEnd: this.baseHook.perfectEnd * perks.hookWindow, windowEnd: this.baseHook.windowEnd * perks.hookWindow };
+    this.session.biteDelayMult = perks.biteDelay;
+    this.session.aberrantMult = perks.aberrantChance;
+  }
+
   /** Called by the scene when a fish is landed. */
   onCatch(result: CatchResult): void {
+    const firstOfSpecies = !this.codex.speciesRecord(result.aberration?.baseSpeciesId ?? result.speciesId);
     this.lastCatchIsNew = this.codex.record(result);
     if (this.lastCatchIsNew) window.setTimeout(() => this.audio.play('discovery'), 650);
     const before = this.progress.unlockedIds(LOCATIONS);
-    this.lastCatchValue = this.progress.recordCatch(result).value;
+    const rec = this.progress.recordCatch(result);
+    this.lastCatchValue = rec.value;
+    this.lastCatchKept = rec.kept;
+    this.lastResearchGain = researchPointsFor({ tier: result.tier, aberrant: !!result.aberration }, firstOfSpecies, this.lastCatchIsNew);
+    this.progress.addResearch(this.lastResearchGain);
     this.announceUnlocks(before);
   }
 
@@ -131,9 +154,37 @@ export class GameApp {
     const before = this.progress.unlockedIds(LOCATIONS);
     const ok = this.progress.buyNextGear();
     if (ok) {
-      this.session.gear = gearStats(this.progress.gearLevel);
+      this.applyLoadout();
       this.audio.play('caught');
       this.announceUnlocks(before);
+    }
+    return ok;
+  }
+
+  /** Boat Workshop: buy the next boat (it can open far locations). */
+  buyBoat(): boolean {
+    const before = this.progress.unlockedIds(LOCATIONS);
+    const ok = this.progress.buyNextBoat();
+    if (ok) {
+      this.audio.play('caught');
+      this.announceUnlocks(before);
+    }
+    return ok;
+  }
+
+  /** Boat Workshop: buy the next, bigger fish hold. */
+  buyHold(): boolean {
+    const ok = this.progress.buyNextHold();
+    if (ok) this.audio.play('caught');
+    return ok;
+  }
+
+  /** Research Journal: spend research points on a technique. */
+  buyTechnique(id: TechniqueId): boolean {
+    const ok = this.progress.buyTechnique(id);
+    if (ok) {
+      this.applyLoadout();
+      this.audio.play('discovery');
     }
     return ok;
   }

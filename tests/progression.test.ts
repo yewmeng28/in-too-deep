@@ -3,7 +3,7 @@ import { FishFightSystem } from '../src/core/FishFightSystem';
 import { SPECIES } from '../src/core/fishData';
 import type { CatchResult } from '../src/core/fishingTypes';
 import { LOCATIONS, getLocation, pickCatch, rarityOf } from '../src/core/locations';
-import { GEAR, MAX_GEAR, NO_GEAR, Progress, gearOf, gearStats, requirementText, sailCheck, sellValue } from '../src/core/progression';
+import { BOATS, GEAR, HOLDS, MAX_GEAR, NO_GEAR, Progress, gearOf, gearStats, requirementText, sailCheck, sellValue } from '../src/core/progression';
 import { seededRng } from '../src/core/rng';
 import { input, makeSession, run } from './helpers';
 
@@ -157,14 +157,13 @@ describe('Progress', () => {
     expect(b.coins).toBe(a.coins);
   });
 
-  it('a big unsold hold survives a reload (no silent loss of fish or coins)', () => {
+  it('a hold fuller than today\'s capacity (an older save) is never trimmed on load', () => {
     const st = store();
-    const a = new Progress(st);
-    for (let i = 0; i < 700; i++) a.recordCatch(fish());
-    const value = a.holdValue;
+    const item = { name: 'x', weightKg: 1, value: 10, aberrant: false, spriteKey: 'fish-tilapia' };
+    st.setItem('itd.progress.v1', JSON.stringify({ coins: 5, gearLevel: 1, totalCaught: 700, hold: Array.from({ length: 700 }, () => item) }));
     const b = new Progress(st);
     expect(b.hold.length).toBe(700);
-    expect(b.holdValue).toBe(value);
+    expect(b.holdValue).toBe(7000);
   });
 
   it('survives corrupt, hostile or unavailable storage', () => {
@@ -245,11 +244,16 @@ describe('unlocking locations', () => {
 
   it('a full climb works: fish and coins together open the whole game', () => {
     const p = new Progress(store());
-    // earn coins by selling, buy every rod, and the final location opens without a single catch more
-    p.grant(GEAR.slice(1).reduce((a, g) => a + g.cost, 0));
+    // the rods and boats can be bought outright, but the late game also wants the fish: it needs BOTH
+    p.grant(GEAR.slice(1).reduce((a, g) => a + g.cost, 0) + BOATS.slice(1).reduce((a, b) => a + b.cost, 0));
     while (p.buyNextGear()) {
       /* upgrade */
     }
+    while (p.buyNextBoat()) {
+      /* upgrade */
+    }
+    expect(p.isUnlocked(atlantis)).toBe(false); // best rod and best boat, but no fish yet
+    for (let i = 0; i < atlantis.unlock.fish; i++) p.recordCatch(fish());
     expect(LOCATIONS.every((l) => p.isUnlocked(l))).toBe(true);
   });
 });
@@ -265,7 +269,8 @@ describe('sailing checks (shared by the app and the destination cards)', () => {
     if (!r.ok) {
       expect(r.message).toContain('Sunken Atlantis is locked');
       expect(r.message).toContain('200 fish');
-      expect(r.message).toContain('Atlantean Rod');
+      expect(r.message).toContain('Deep Cruiser');
+      expect(r.message).not.toContain('Atlantean Rod'); // the rod is no shortcut to the end game
     }
   });
 
@@ -310,24 +315,34 @@ describe('pacing: the two unlock routes stay comparable', () => {
     avg[loc.id] = total / N;
   }
 
-  /** a player who sells every catch and buys the next rod the moment they can afford it, fishing at the richest open spot */
-  function greedySeller(): Record<string, number> {
+  /** a player who sells every catch, fishes at the richest open spot and buys the next boat or rod the moment they can */
+  function greedySeller(): { viaGear: Record<string, number>; boatAt: number[] } {
     let coins = 0;
     let gear = 1;
+    let boat = 1;
     let catches = 0;
     const viaGear: Record<string, number> = {};
-    while (catches < 800) {
-      const open = LOCATIONS.filter((l) => catches >= l.unlock.fish || gear >= l.unlock.gear);
-      const best = open.sort((a, b) => avg[b.id] - avg[a.id])[0];
+    const boatAt: number[] = [];
+    const isOpen = (l: (typeof LOCATIONS)[number]): boolean =>
+      l.unlock.strict ? catches >= l.unlock.fish && boat >= l.unlock.boat : (catches >= l.unlock.fish || gear >= l.unlock.gear) && boat >= l.unlock.boat;
+    while (catches < 900) {
+      const best = LOCATIONS.filter(isOpen).sort((a, b) => avg[b.id] - avg[a.id])[0];
       coins += avg[best.id];
       catches++;
-      while (gear < GEAR.length && coins >= GEAR[gear].cost) {
-        coins -= GEAR[gear].cost;
-        gear++;
+      for (let k = 0; k < 3; k++) {
+        const nb = BOATS[boat];
+        if (nb && coins >= nb.cost) {
+          coins -= nb.cost;
+          boat++;
+          boatAt[boat] = catches;
+        } else if (gear < GEAR.length && coins >= GEAR[gear].cost) {
+          coins -= GEAR[gear].cost;
+          gear++;
+        }
       }
-      for (const l of LOCATIONS) if (viaGear[l.id] === undefined && gear >= l.unlock.gear) viaGear[l.id] = catches;
+      for (const l of LOCATIONS) if (viaGear[l.id] === undefined && gear >= l.unlock.gear && boat >= l.unlock.boat) viaGear[l.id] = catches;
     }
-    return viaGear;
+    return { viaGear, boatAt };
   }
 
   it('pays more per catch the deeper you go', () => {
@@ -336,16 +351,25 @@ describe('pacing: the two unlock routes stay comparable', () => {
   });
 
   it('buying your way in is never trivially faster or slower than just fishing your way in', () => {
-    const viaGear = greedySeller();
-    for (const l of LOCATIONS.filter((x) => x.unlock.fish > 0)) {
+    const { viaGear } = greedySeller();
+    for (const l of LOCATIONS.filter((x) => x.unlock.fish > 0 && !x.unlock.strict)) {
       const ratio = viaGear[l.id] / l.unlock.fish;
       expect(ratio).toBeGreaterThan(0.6); // gear route is not a shortcut that makes the catch count pointless …
       expect(ratio).toBeLessThan(1.3); // … and not a wall that makes the gear route pointless
     }
   });
 
-  it('every location is reachable by gear alone (no dead ends), and each rod level opens one stage', () => {
-    const viaGear = greedySeller();
+  it('the boat the late game needs arrives around when the fish count does (neither a trivial nor a blocking gate)', () => {
+    const { boatAt } = greedySeller();
+    for (const l of LOCATIONS.filter((x) => x.unlock.strict)) {
+      const ratio = boatAt[l.unlock.boat] / l.unlock.fish;
+      expect(ratio, l.id).toBeGreaterThan(0.6);
+      expect(ratio, l.id).toBeLessThan(1.3);
+    }
+  });
+
+  it('every location is reachable by saving up (no dead ends), and each rod level opens one stage', () => {
+    const { viaGear } = greedySeller();
     for (const l of LOCATIONS) expect(viaGear[l.id]).toBeDefined();
     const needs = LOCATIONS.map((l) => l.unlock.gear);
     expect(Math.max(...needs)).toBe(MAX_GEAR);
@@ -365,5 +389,76 @@ describe('casting distance', () => {
     expect(castDistanceM(2, 30)).toBe(30);
     expect(castDistanceM(-1, 30)).toBe(MIN_CAST_M);
     expect(castDistanceM(0.5, 130)).toBeGreaterThan(castDistanceM(0.5, 30));
+  });
+});
+
+describe('boat and hold', () => {
+  it('start at the first tier; buying needs the coins and stops at the top', () => {
+    const p = new Progress(store());
+    expect(p.boat.name).toBe('Rowboat');
+    expect(p.holdSpec.name).toBe('Bucket');
+    expect(p.buyNextBoat()).toBe(false);
+    p.grant(BOATS.slice(1).reduce((a, b) => a + b.cost, 0));
+    while (p.buyNextBoat()) {
+      /* upgrade */
+    }
+    expect(p.boatLevel).toBe(BOATS.length);
+    expect(p.nextBoat).toBeNull();
+    expect(p.coins).toBe(0);
+  });
+
+  it('the hold only takes its capacity; extra fish are let go but still count as caught', () => {
+    const p = new Progress(store());
+    const cap = p.holdCapacity;
+    for (let i = 0; i < cap; i++) expect(p.recordCatch(fish()).kept).toBe(true);
+    expect(p.holdFull).toBe(true);
+    const extra = p.recordCatch(fish());
+    expect(extra.kept).toBe(false);
+    expect(p.hold.length).toBe(cap);
+    expect(p.totalCaught).toBe(cap + 1);
+    p.sellAll();
+    expect(p.recordCatch(fish()).kept).toBe(true); // selling makes room again
+  });
+
+  it('a bigger hold holds more, and capacities only grow', () => {
+    for (let i = 1; i < HOLDS.length; i++) expect(HOLDS[i].capacity).toBeGreaterThan(HOLDS[i - 1].capacity);
+    const p = new Progress(store());
+    p.grant(HOLDS[1].cost);
+    expect(p.buyNextHold()).toBe(true);
+    expect(p.holdCapacity).toBe(HOLDS[1].capacity);
+  });
+
+  it('boat and hold levels persist, and a hand-edited save is clamped', () => {
+    const st = store();
+    const a = new Progress(st);
+    a.grant(BOATS[1].cost + HOLDS[1].cost);
+    a.buyNextBoat();
+    a.buyNextHold();
+    const b = new Progress(st);
+    expect(b.boatLevel).toBe(2);
+    expect(b.holdLevel).toBe(2);
+    st.setItem('itd.progress.v1', JSON.stringify({ boatLevel: 99, holdLevel: -4, researchPoints: -5, techniques: { quickEyes: 99, nonsense: 3 } }));
+    const c = new Progress(st);
+    expect([c.boatLevel, c.holdLevel, c.researchPoints, c.techniqueLevel('quickEyes')]).toEqual([BOATS.length, 1, 0, 3]);
+  });
+
+  it('mid-game spots need the boat as well as the fish or rod; late spots need fish AND boat', () => {
+    const [, , , frostbite, , trench] = LOCATIONS;
+    const p = new Progress(store());
+    for (let i = 0; i < frostbite.unlock.fish; i++) p.recordCatch(fish());
+    expect(p.isUnlocked(frostbite)).toBe(false); // plenty of fish, wrong boat
+    p.grant(BOATS[1].cost);
+    p.buyNextBoat();
+    expect(p.isUnlocked(frostbite)).toBe(true);
+    // the trench: a rod and boat bought outright are no use without the fish
+    const q = new Progress(store());
+    q.grant(GEAR.slice(1).reduce((a, g) => a + g.cost, 0) + BOATS.slice(1).reduce((a, b) => a + b.cost, 0));
+    while (q.buyNextGear() || q.buyNextBoat()) {
+      /* upgrade */
+    }
+    expect(q.isUnlocked(trench)).toBe(false);
+    for (let i = 0; i < trench.unlock.fish; i++) q.recordCatch(fish());
+    expect(q.isUnlocked(trench)).toBe(true);
+    expect(requirementText(trench, new Progress(store()).unlockStatus(trench))).toMatch(/and own the Trawler/);
   });
 });

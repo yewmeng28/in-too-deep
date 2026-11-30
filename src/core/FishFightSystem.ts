@@ -172,7 +172,7 @@ export class FishFightSystem {
       let drain = c.staminaDrainIdle;
       if (input.reel) drain = s.tension >= c.safeMin && s.tension <= c.safeMax ? c.staminaDrainGoodReel : c.staminaDrainBadReel;
       if (this.counterQuality > 0.5) drain += c.staminaDrainCounter * absPull;
-      s.fishStamina = clamp(s.fishStamina - drain * (this.species.staminaDrainMult ?? 1) * dt, 0, 100);
+      s.fishStamina = clamp(s.fishStamina - drain * (this.species.staminaDrainMult ?? 1) * (this.gear.staminaDrain ?? 1) * dt, 0, 100);
     }
 
     // ---- events ----

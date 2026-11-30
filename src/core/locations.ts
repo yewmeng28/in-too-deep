@@ -21,7 +21,8 @@ export interface LocationDef {
   /** how far into the game this is meant to be (shown on the destination card) */
   stage: 'EARLY' | 'MID' | 'LATE' | 'END';
   /** open when the player has landed this many fish OR owns a rod of at least this gear level */
-  unlock: { fish: number; gear: number };
+  /** fish caught OR rod level, AND boat level; strict (late/end game) = fish AND boat, the rod is no shortcut */
+  unlock: { fish: number; gear: number; boat: number; strict?: boolean };
   /** art/atmosphere switches read by FishingScene */
   look: {
     cloudSpeed: number;
@@ -41,7 +42,7 @@ export const LOCATIONS: readonly LocationDef[] = [
   {
     id: 'stillwater',
     stage: 'EARLY',
-    unlock: { fish: 0, gear: 1 },
+    unlock: { fish: 0, gear: 1, boat: 1 },
     aberrantChance: 0.04,
     name: 'Stillwater Lake',
     tagline: 'Calm freshwater, pine hills',
@@ -60,7 +61,7 @@ export const LOCATIONS: readonly LocationDef[] = [
   {
     id: 'driftwood',
     stage: 'EARLY',
-    unlock: { fish: 8, gear: 2 },
+    unlock: { fish: 8, gear: 2, boat: 1 },
     aberrantChance: 0.06,
     name: 'Driftwood Bay',
     tagline: 'Open sea, sails and a lighthouse',
@@ -82,7 +83,7 @@ export const LOCATIONS: readonly LocationDef[] = [
   {
     id: 'mistveil',
     stage: 'MID',
-    unlock: { fish: 25, gear: 3 },
+    unlock: { fish: 25, gear: 3, boat: 1 },
     aberrantChance: 0.10,
     name: 'Mistveil Marsh',
     tagline: 'Dawn mist between the cypresses',
@@ -105,7 +106,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     description: 'Bitter cold and slow, heavy fish. Narwhals ride the dark water and something ancient moves beneath the floes.',
     timeOfDay: 'Aurora dusk',
     stage: 'MID',
-    unlock: { fish: 45, gear: 4 },
+    unlock: { fish: 45, gear: 4, boat: 2 },
     biteDelay: [6, 15],
     hints: [2, 4],
     aberrantChance: 0.12,
@@ -128,7 +129,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     description: 'A temple lagoon at sunset where the koi come to rest. Serene water, patient fish, and a legend of a dragon beneath the lotus.',
     timeOfDay: 'Sunset',
     stage: 'MID',
-    unlock: { fish: 45, gear: 4 },
+    unlock: { fish: 45, gear: 4, boat: 2 },
     biteDelay: [5, 13],
     hints: [2, 3],
     aberrantChance: 0.14,
@@ -145,7 +146,7 @@ export const LOCATIONS: readonly LocationDef[] = [
   {
     id: 'trench',
     stage: 'LATE',
-    unlock: { fish: 80, gear: 5 },
+    unlock: { fish: 80, gear: 5, boat: 3, strict: true },
     aberrantChance: 0.22,
     name: 'The Trench',
     tagline: 'Moonlit water, deeper than it looks',
@@ -170,7 +171,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     description: 'Boiling water and fire-forged things. Strong, strange, and not remotely friendly.',
     timeOfDay: 'Eruption glow',
     stage: 'LATE',
-    unlock: { fish: 120, gear: 6 },
+    unlock: { fish: 120, gear: 6, boat: 3, strict: true },
     biteDelay: [7, 16],
     hints: [2, 4],
     aberrantChance: 0.2,
@@ -193,7 +194,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     description: 'The lost city glimmers beneath the waves. Its guardians, and its people, are not what the legends said.',
     timeOfDay: 'Twilight',
     stage: 'END',
-    unlock: { fish: 200, gear: 7 },
+    unlock: { fish: 200, gear: 7, boat: 4, strict: true },
     biteDelay: [8, 18],
     hints: [2, 4],
     aberrantChance: 0.25,
@@ -241,9 +242,9 @@ export function rarityOf(loc: LocationDef, speciesId: string): Rarity {
  * Roll what is on the line: a weighted species, which may (location.aberrantChance) be one of its aberrant sub-species.
  * Returns the *effective* species (aberrations already applied).
  */
-export function pickCatch(loc: LocationDef, rng: Rng): FishSpecies {
+export function pickCatch(loc: LocationDef, rng: Rng, aberrantMult = 1): FishSpecies {
   const base = pickSpecies(loc, rng);
-  if (ABERRATIONS_BY_SPECIES[base.id] && rng.next() < loc.aberrantChance) {
+  if (ABERRATIONS_BY_SPECIES[base.id] && rng.next() < Math.min(1, loc.aberrantChance * aberrantMult)) {
     const a = pickAberration(base.id, rng);
     if (a) return applyAberration(base, a);
   }

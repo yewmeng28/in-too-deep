@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FISH_ZOOM, GAME_H, GAME_W, HORIZON_Y } from '../config';
+import { fitZoom, GAME_H, GAME_W, HORIZON_Y } from '../config';
 import { clamp, DEG, lerp } from '../core/math';
 import type { AimState } from '../core/fishingTypes';
 import type { SessionEvent, SessionSnapshot } from '../core/FishingSession';
@@ -132,8 +132,13 @@ export class FishingScene extends Phaser.Scene {
     const id = this.loc.id;
     const cam = this.cameras.main;
     cam.setBackgroundColor('#000000');
-    cam.setZoom(FISH_ZOOM);
-    cam.centerOn(GAME_W / 2, GAME_H / 2);
+    const fit = (): void => {
+      cam.setZoom(fitZoom(this.scale.width, this.scale.height, GAME_W, GAME_H));
+      cam.centerOn(GAME_W / 2, GAME_H / 2);
+    };
+    fit();
+    this.scale.on('resize', fit);
+    this.events.once('shutdown', () => this.scale.off('resize', fit));
     cam.fadeIn(300, 0, 0, 0);
 
     this.add.image(0, 0, `${id}-sky`).setOrigin(0).setDepth(0);

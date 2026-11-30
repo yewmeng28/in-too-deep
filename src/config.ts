@@ -7,7 +7,17 @@ export const GAME_H = 270;
 export const FISH_ZOOM = 2;
 export const HARBOUR_W = 320;
 export const HARBOUR_H = 180;
-export const HARBOUR_ZOOM = 2.7; // < 3 leaves a margin of sea-coloured border so the end shops/boat stay clear of the screen edge and notch
+/** The harbour sheet frames are 400 wide: the 320 px hotspot space plus HARBOUR_PAD px of extra scene on each side, which on a
+ * wide phone screen fills the area under the notch / rounded corners. Hotspots stay in the 320 px space (sprite drawn at x = -PAD). */
+export const HARBOUR_PAD = 40;
+export const HARBOUR_SHEET_W = HARBOUR_W + 2 * HARBOUR_PAD;
+export const HARBOUR_BG = '#0b1c30';
+
+/** Camera zoom that keeps the whole core area (coreW x coreH world px) visible in a view of viewW x viewH CSS px. */
+export function fitZoom(viewW: number, viewH: number, coreW: number, coreH: number): number {
+  if (!(viewW > 0) || !(viewH > 0)) return 1;
+  return Math.min(viewW / coreW, viewH / coreH);
+}
 export const HORIZON_Y = 124;
 
 /** Query-string developer switches, e.g. /?fast=1&debug=1 */

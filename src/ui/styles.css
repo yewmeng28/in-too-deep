@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; }
-#game { position: fixed; top: var(--safe-t); right: var(--safe-r); bottom: var(--safe-b); left: var(--safe-l); }
+#game { position: fixed; inset: 0; } /* full-bleed: the art runs under the notch, the HUD stays inside the safe area */
 #game canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
 #ui-root { position: fixed; inset: 0; pointer-events: none; }
 #ui { position: absolute; inset: 0; color: #fff; pointer-events: none; }

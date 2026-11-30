@@ -23,3 +23,13 @@ describe('readDevFlags', () => {
     expect(readDevFlags('?coins=12.9', true).coins).toBe(12);
   });
 });
+
+import { fitZoom } from '../src/config';
+describe('fitZoom', () => {
+  it('fits the core area by height on a wide phone and by width on a squarer screen', () => {
+    expect(fitZoom(844, 390, 320, 180)).toBeCloseTo(390 / 180);
+    expect(fitZoom(1024, 768, 320, 180)).toBeCloseTo(1024 / 320);
+    expect(fitZoom(960, 540, 320, 180)).toBe(3);
+  });
+  it('survives a zero-sized view', () => expect(fitZoom(0, 0, 320, 180)).toBe(1));
+});

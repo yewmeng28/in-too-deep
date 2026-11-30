@@ -74,7 +74,7 @@ export class GameApp {
       pixelArt: true,
       roundPixels: true,
       backgroundColor: '#000000',
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scale: { mode: Phaser.Scale.RESIZE }, // full-bleed: the canvas matches the screen, each scene zooms its own camera to fit
       input: { activePointers: 1 },
       scene: [new HarbourScene(this), new FishingScene(this)],
     });

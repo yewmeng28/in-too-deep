@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { harbourAsset } from '../assets';
-import { HARBOUR_H, HARBOUR_W, HARBOUR_ZOOM } from '../config';
+import { fitZoom, HARBOUR_BG, HARBOUR_H, HARBOUR_PAD, HARBOUR_SHEET_W, HARBOUR_W } from '../config';
 import type { GameApp } from '../GameApp';
 
 export type HarbourSpot = 'fishMarket' | 'gearShop' | 'boatWorkshop' | 'research' | 'boat' | 'sign';
@@ -31,21 +31,27 @@ export class HarbourScene extends Phaser.Scene {
 
   preload(): void {
     if (!this.textures.exists('harbour')) {
-      this.load.spritesheet('harbour', harbourAsset('harbour-anim.png'), { frameWidth: HARBOUR_W, frameHeight: HARBOUR_H });
+      this.load.spritesheet('harbour', harbourAsset('harbour-anim.png'), { frameWidth: HARBOUR_SHEET_W, frameHeight: HARBOUR_H });
     }
   }
 
   create(): void {
     const cam = this.cameras.main;
-    cam.setBackgroundColor('#0b1c30');
-    cam.setZoom(HARBOUR_ZOOM);
-    cam.centerOn(HARBOUR_W / 2, HARBOUR_H / 2);
+    cam.setBackgroundColor(HARBOUR_BG);
+    const fit = (): void => {
+      // full-bleed canvas: the core 320x180 area always fits, and a wider screen reveals the extra art on both sides
+      cam.setZoom(fitZoom(this.scale.width, this.scale.height, HARBOUR_W, HARBOUR_H));
+      cam.centerOn(HARBOUR_W / 2, HARBOUR_H / 2);
+    };
+    fit();
+    this.scale.on('resize', fit);
+    this.events.once('shutdown', () => this.scale.off('resize', fit));
     cam.fadeIn(300, 0, 0, 0);
 
     if (!this.anims.exists('harbour-loop')) {
       this.anims.create({ key: 'harbour-loop', frames: this.anims.generateFrameNumbers('harbour', { start: 0, end: 15 }), frameRate: 8, repeat: -1 });
     }
-    this.add.sprite(0, 0, 'harbour').setOrigin(0).setDepth(0).play('harbour-loop');
+    this.add.sprite(-HARBOUR_PAD, 0, 'harbour').setOrigin(0).setDepth(0).play('harbour-loop');
     this.hover = this.add.graphics().setDepth(5);
     this.arrow = this.add.graphics().setDepth(6);
 

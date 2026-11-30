@@ -38,7 +38,7 @@ tier (★), rarity (common/uncommon/rare from the table share) and location, sho
 fallback timer, ⚓ button in the fishing UI (available while idle / aiming / waiting), location chip, input latches drained
 while in the harbour (a Space press there can't auto-cast later).
 
-**Canvas** – 960×540. Fishing art is 480×270 (camera zoom ×2), harbour art is 320×180 (×3) so pixels stay square with
+**Canvas** – 960×540. Fishing art is 480×270 (camera zoom ×2), harbour art is 320×180 core (+40 px of extra scene each side) so pixels stay square with
 nearest-neighbour scaling.
 
 ## Difficulty balance (simulated players, not human playtests)
@@ -52,7 +52,7 @@ Great White ≈45 % (fights of 30–60 s). No species can be landed without reel
 
 ```bash
 python3 tools/fishing/draw_fishing_assets.py   # shared sprites, 4 scenes (+ previews), fish sprites → src/assets/fishing/
-python3 tools/harbour/build_harbour_sheet.py   # 16 harbour frames → src/assets/harbour/harbour-anim.png (4x4, 1280x720)
+python3 tools/harbour/build_harbour_sheet.py   # 16 harbour frames → src/assets/harbour/harbour-anim.png (4x4, 1600x720; frames 400x180)
 ```
 All art is self-generated pixel art (placeholder-quality-final, replaceable file-for-file); fish sprites are the normal forms from the fish sheets
 (`docs/previews/fish-sprites/`), Tilapia from `tools/fish/tilapia.py`. Assets are discovered by filename (`import.meta.glob`), so a new

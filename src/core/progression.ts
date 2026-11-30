@@ -1,4 +1,4 @@
-import { MAX_TANK, TANKS, tankCheck, tankOf, type TankCheck, type TankLevel } from './aquarium';
+import { MAX_TANK, TIPS_CAP_MIN, tankCheck, tankOf, tipsPerMinute, type TankCheck, type TankLevel } from './aquarium';
 import { clampLevel, nextCost, perksFor, techniqueById, TECHNIQUES, type Perks, type TechniqueId, type TechniqueLevels } from './research';
 import { SPECIES } from './fishData';
 import type { CatchResult } from './fishingTypes';
@@ -132,6 +132,9 @@ interface ProgressData {
   tankLevel: number;
   /** fish kept in the aquarium instead of being sold */
   tank: HoldItem[];
+  /** visitor tips banked so far (fractions of a coin carry over) and the time (ms) they were last settled up to */
+  tankBank: number;
+  tankStamp: number;
 }
 
 let idCounter = 0;
@@ -175,7 +178,7 @@ export interface UnlockStatus {
 }
 
 export class Progress {
-  private data: ProgressData = { coins: 0, gearLevel: 1, boatLevel: 1, holdLevel: 1, totalCaught: 0, hold: [], researchPoints: 0, techniques: {}, tankLevel: 1, tank: [] };
+  private data: ProgressData = { coins: 0, gearLevel: 1, boatLevel: 1, holdLevel: 1, totalCaught: 0, hold: [], researchPoints: 0, techniques: {}, tankLevel: 1, tank: [], tankBank: 0, tankStamp: 0 };
   /** dev switch (?unlockall): everything is open */
   unlockAll = false;
 
@@ -196,7 +199,10 @@ export class Progress {
           techniques: {},
           tankLevel: Math.min(MAX_TANK, Math.max(1, Math.floor(Number(d.tankLevel) || 1))),
           tank: parseFish(d.tank, 200),
+          tankBank: Number.isFinite(Number(d.tankBank)) ? Math.max(0, Number(d.tankBank)) : 0,
+          tankStamp: Number.isFinite(Number(d.tankStamp)) ? Math.max(0, Number(d.tankStamp)) : 0,
         };
+        if (this.data.tank.length > 0 && this.data.tankStamp <= 0) this.data.tankStamp = Date.now(); // a tank from before tips existed starts earning now
         for (const t of TECHNIQUES) {
           const lv = clampLevel(t, (d.techniques as TechniqueLevels | undefined)?.[t.id]);
           if (lv > 0) this.data.techniques[t.id] = lv;
@@ -255,6 +261,44 @@ export class Progress {
   get tank(): readonly HoldItem[] {
     return this.data.tank;
   }
+  /** coins per minute the visitors tip for the fish in the tank */
+  get tipsPerMinute(): number {
+    return tipsPerMinute(this.data.tank, this.tankSpec);
+  }
+
+  /** Bring the banked tips up to `now` at the CURRENT rate (call before the tank changes, so old fish are paid at the old rate). */
+  private settleTank(now: number): void {
+    const d = this.data;
+    if (d.tank.length === 0 || d.tankStamp <= 0) {
+      d.tankStamp = now;
+      return;
+    }
+    const mins = Math.min(TIPS_CAP_MIN, Math.max(0, (now - d.tankStamp) / 60000)); // a clock set back earns nothing, never a negative
+    const rate = this.tipsPerMinute;
+    d.tankBank = Math.min(rate * TIPS_CAP_MIN, d.tankBank + rate * mins);
+    d.tankStamp = now;
+  }
+
+  /** Whole coins of tips waiting right now (does not change anything). */
+  pendingTips(now: number = Date.now()): number {
+    const d = this.data;
+    if (d.tank.length === 0 || d.tankStamp <= 0) return Math.floor(d.tankBank);
+    const mins = Math.min(TIPS_CAP_MIN, Math.max(0, (now - d.tankStamp) / 60000));
+    const rate = this.tipsPerMinute;
+    return Math.floor(Math.min(rate * TIPS_CAP_MIN, d.tankBank + rate * mins));
+  }
+
+  /** Take the waiting tips as coins. Returns how many. */
+  collectTips(now: number = Date.now()): number {
+    this.settleTank(now);
+    const n = Math.floor(this.data.tankBank);
+    if (n <= 0) return 0;
+    this.data.tankBank -= n;
+    this.data.coins += n;
+    this.save();
+    return n;
+  }
+
   /** the coins the fish in the tank would have sold for (what you are choosing to keep) */
   get tankValue(): number {
     return this.data.tank.reduce((a, h) => a + h.value, 0);
@@ -357,9 +401,10 @@ export class Progress {
     return !!n && this.data.coins >= n.cost;
   }
 
-  buyNextTank(): boolean {
+  buyNextTank(now: number = Date.now()): boolean {
     const n = this.nextTank;
     if (!n || this.data.coins < n.cost) return false;
+    this.settleTank(now);
     this.data.coins -= n.cost;
     this.data.tankLevel = n.level;
     this.save();
@@ -375,12 +420,13 @@ export class Progress {
    * Keep a fish in the aquarium instead of selling it. It is taken out of the hold; for a fresh catch that did not fit in a full hold,
    * pass the catch as `extra` and it goes straight in.
    */
-  keepInTank(id: string, extra?: HoldItem): TankCheck {
+  keepInTank(id: string, extra?: HoldItem, now: number = Date.now()): TankCheck {
     const idx = this.data.hold.findIndex((h) => h.id === id);
     const item = idx >= 0 ? this.data.hold[idx] : extra && extra.id === id ? extra : undefined;
     if (!item) return { ok: false, reason: 'That fish is not in your hold.' };
     const check = this.tankAccepts(item);
     if (!check.ok) return check;
+    this.settleTank(now);
     if (idx >= 0) this.data.hold.splice(idx, 1);
     this.data.tank.push({ id: item.id, name: item.name, weightKg: item.weightKg, value: item.value, aberrant: item.aberrant, spriteKey: item.spriteKey });
     this.save();
@@ -388,10 +434,11 @@ export class Progress {
   }
 
   /** Move a fish from the tank back into the hold (so it can be sold). Needs room in the hold. */
-  returnToHold(id: string): TankCheck {
+  returnToHold(id: string, now: number = Date.now()): TankCheck {
     const idx = this.data.tank.findIndex((h) => h.id === id);
     if (idx < 0) return { ok: false, reason: 'That fish is not in the tank.' };
     if (this.holdFull) return { ok: false, reason: 'Your fish hold is full – sell something first.' };
+    this.settleTank(now);
     this.data.hold.push(this.data.tank.splice(idx, 1)[0]);
     this.save();
     return { ok: true };

@@ -116,6 +116,7 @@ try {
   await page.waitForTimeout(900);
   await shot('02i-aquarium');
   check((await page.locator('.tf').count()) === 1, 'the aquarium screen shows the fish swimming');
+  check((await app(() => window.__fishing.app.progress.pendingTips(Date.now() + 3 * 3600 * 1000))) > 0, 'the aquarium earns visitor tips over time');
   await page.locator('[data-id="tankBack"]').tap({ force: true });
   await page.tap('[data-id="sail"]');
   await page.waitForSelector('.dest-card', { state: 'visible' });

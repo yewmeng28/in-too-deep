@@ -220,6 +220,10 @@ To make "upgrading your gear" possible there is now a small economy (this was ou
   | Reef Tank | 2 500 | 14 | tier 4 | yes |
   | Grand Aquarium | 10 000 | 24 | tier 5 (everything) | yes |
 
+  **Revenue – visitor tips.** Fish kept in the tank earn coins in real time: each fish tips **1% of its sale value per minute**, ×1.5 if aberrant, ×a **ticket price** per tank (×1 / 1.25 / 1.5 / 2),
+  and ×(1 + 5% per different species, up to +50%). Tips wait for you for up to **6 hours** (so being away never wastes much and idling does not pay forever); press **COLLECT TIPS** on the aquarium screen
+  (the harbour button also shows what is waiting). Keeping a fish therefore costs its sale price, and a showy, rare or aberrant fish pays that back in an hour or two. The manage panel shows each fish's share
+  and what a fish in your hold would add. Old fish are always paid at the rate they earned when the tank changes. (`src/core/aquarium.ts`, `Progress.collectTips`.)
   The aquarium is its own **full-screen scene**: the whole screen is the tank, with the fish swimming, bubbles rising and light drifting; tap a fish to see its name, weight and value. **MANAGE & UPGRADE** opens a panel to pick fish from your hold (ADD) or move them back (TO HOLD); a fish that cannot go in says why ("Too big for the Glass Tank – needs the Reef Tank"). Each tank level has a bigger, more decorated water view.
 * Progress (coins, rod / boat / hold levels, total catches, the hold, research points and techniques) is saved in `localStorage` (`itd.progress.v1`, `src/core/progression.ts`) alongside the collection.
 

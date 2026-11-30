@@ -228,6 +228,13 @@ export class GameApp {
     return r;
   }
 
+  /** Aquarium: take the visitor tips that have built up. Returns the coins collected. */
+  collectTips(): number {
+    const n = this.progress.collectTips();
+    if (n > 0) this.audio.play('hookPerfect');
+    return n;
+  }
+
   /** Aquarium: buy the next, bigger tank. */
   buyTank(): boolean {
     const ok = this.progress.buyNextTank();

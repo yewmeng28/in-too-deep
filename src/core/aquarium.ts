@@ -15,14 +15,16 @@ export interface TankLevel {
   /** can it keep aberrant sub-species? */
   aberrant: boolean;
   cost: number;
+  /** visitor ticket multiplier: a grander tank draws bigger tips */
+  ticket: number;
   blurb: string;
 }
 
 export const TANKS: readonly TankLevel[] = [
-  { level: 1, name: 'Fish Bowl', capacity: 4, maxTier: 2, aberrant: false, cost: 0, blurb: 'A glass bowl on the counter: a few small, ordinary fish.' },
-  { level: 2, name: 'Glass Tank', capacity: 8, maxTier: 3, aberrant: true, cost: 500, blurb: 'A proper tank. Bigger fish, and the first aberrant forms.' },
-  { level: 3, name: 'Reef Tank', capacity: 14, maxTier: 4, aberrant: true, cost: 2500, blurb: 'Heated, filtered and planted: room for rare, showy fish.' },
-  { level: 4, name: 'Grand Aquarium', capacity: 24, maxTier: 5, aberrant: true, cost: 10000, blurb: 'A show tank for anything the sea can offer, even the giants.' },
+  { level: 1, name: 'Fish Bowl', capacity: 4, maxTier: 2, aberrant: false, cost: 0, ticket: 1, blurb: 'A glass bowl on the counter: a few small, ordinary fish.' },
+  { level: 2, name: 'Glass Tank', capacity: 8, maxTier: 3, aberrant: true, cost: 500, ticket: 1.25, blurb: 'A proper tank. Bigger fish, and the first aberrant forms.' },
+  { level: 3, name: 'Reef Tank', capacity: 14, maxTier: 4, aberrant: true, cost: 2500, ticket: 1.5, blurb: 'Heated, filtered and planted: room for rare, showy fish.' },
+  { level: 4, name: 'Grand Aquarium', capacity: 24, maxTier: 5, aberrant: true, cost: 10000, ticket: 2, blurb: 'A show tank for anything the sea can offer, even the giants.' },
 ];
 export const MAX_TANK = TANKS.length;
 export const tankOf = (level: number): TankLevel => TANKS[Math.min(MAX_TANK, Math.max(1, Math.round(level))) - 1];
@@ -124,3 +126,42 @@ export function swimLane(id: string, sizeScale: number): SwimLane {
     frameDelay: -(((h >>> 13) % 1000) / 1000) * cycle,
   };
 }
+
+// ------------------------------------------------------------------ revenue: visitors tip for the fish they see
+/** Each fish earns this fraction of its sale value per minute (so a kept fish repays what selling it would have paid in roughly 1h40m at ticket x1). */
+export const TIPS_PER_MIN = 0.01;
+/** Tips wait for you for at most this long (minutes): check in a few times a day, but being away never wastes much and idling does not pay forever. */
+export const TIPS_CAP_MIN = 360;
+/** an aberrant fish is a bigger draw */
+export const ABERRANT_APPEAL = 1.5;
+/** +5% per different species in the tank, up to +50%: variety draws a crowd */
+export const VARIETY_STEP = 0.05;
+export const VARIETY_MAX = 0.5;
+
+export interface TipFish {
+  value: number;
+  aberrant: boolean;
+  spriteKey: string;
+}
+
+export interface TipsBreakdown {
+  /** coins per minute from the whole tank */
+  total: number;
+  /** each fish's share, in the same order */
+  per: number[];
+  /** the variety multiplier in effect (1 .. 1.5) */
+  variety: number;
+}
+
+export function tipsBreakdown(fish: readonly TipFish[], tank: TankLevel): TipsBreakdown {
+  const kinds = new Set<string>();
+  for (const f of fish) {
+    const k = describeFish(f.spriteKey);
+    if (k) kinds.add(k.speciesId);
+  }
+  const variety = 1 + Math.min(VARIETY_MAX, VARIETY_STEP * kinds.size);
+  const per = fish.map((f) => f.value * (f.aberrant ? ABERRANT_APPEAL : 1) * TIPS_PER_MIN * tank.ticket * variety);
+  return { total: per.reduce((a, b) => a + b, 0), per, variety };
+}
+
+export const tipsPerMinute = (fish: readonly TipFish[], tank: TankLevel): number => tipsBreakdown(fish, tank).total;

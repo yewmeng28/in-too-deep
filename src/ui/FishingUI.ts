@@ -7,7 +7,7 @@ import { CalibrationUI } from './CalibrationUI';
 
 import { aberrantSpriteUrl, fishAnimUrl, gillAnchor, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
-import { describeFish, swimLane } from '../core/aquarium';
+import { describeFish, swimLane, tipsBreakdown, tipsPerMinute, TIPS_CAP_MIN } from '../core/aquarium';
 import { BOATS, GEAR, HOLDS, requirementText } from '../core/progression';
 import { effectText, nextCost, TECHNIQUES } from '../core/research';
 import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
@@ -221,7 +221,10 @@ export class FishingUI {
         <div class="tankbar">
           <button class="btn" data-id="tankBack">◀ HARBOUR</button>
           <div class="tank-title" data-id="tankTitle"></div>
-          <button class="btn primary" data-id="tankManage">🐠 MANAGE &amp; UPGRADE</button>
+          <div class="tankbar-r">
+            <button class="btn good hidden" data-id="tankCollect"></button>
+            <button class="btn primary" data-id="tankManage">🐠 MANAGE &amp; UPGRADE</button>
+          </div>
         </div>
         <div class="tankinfo hidden" data-id="tankInfo"></div>
         <div class="tank-empty-full hidden" data-id="tankEmpty"><b>Your aquarium is empty</b><span>Tap 🐠 KEEP IN TANK after a catch, or add fish from your hold.</span></div>
@@ -345,6 +348,15 @@ export class FishingUI {
     });
     click('openTank', () => this.openTank());
     click('tankBack', () => this.closeOv('tankScr'));
+    click('tankCollect', () => {
+      const n = app.collectTips();
+      if (n > 0) {
+        this.toast(`Visitors tipped ${n} coins! 🎉`, 2600);
+        this.burstCoins($(this.el, 'tankCollect'));
+      }
+      this.refreshTips();
+      this.refreshHold();
+    });
     click('tankManage', () => {
       this.renderTank();
       this.openOv('tankOv');
@@ -802,7 +814,8 @@ export class FishingUI {
     const weird = p.hold.filter((h) => h.aberrant).length;
     $(this.el, 'hold').textContent = p.hold.length === 0 ? `Fish hold: empty (0/${p.holdCapacity})` : `Fish hold: ${p.hold.length}/${p.holdCapacity}${p.holdFull ? ' FULL' : ''} · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
     $(this.el, 'logCount').textContent = `${this.app.codex.speciesCount}/${ALL_SPECIES.length}`;
-    $(this.el, 'tankCount').textContent = `${p.tank.length}/${p.tankSpec.capacity}`;
+    const waiting = p.pendingTips();
+    $(this.el, 'tankCount').innerHTML = `${p.tank.length}/${p.tankSpec.capacity}${waiting >= 1 ? ` · +${waiting} ${COIN}` : ''}`;
     $(this.el, 'coinChip').innerHTML = `${COIN} ${p.coins}`;
     $(this.el, 'gearChip').textContent = `🎣 ${p.gear.name}`;
     $(this.el, 'rpChip').textContent = `🔬 ${p.researchPoints} RP`;
@@ -956,9 +969,11 @@ export class FishingUI {
   // ---- gill bubbles: spawned by the page in TANK space (not inside the fish), so each puff stays where it was blown and rises on its own
   private bubbleTimer: number | null = null;
   private nextPuff = new Map<string, number>();
+  private reducedMotion = false;
 
   private startGillBubbles(): void {
-    if (this.bubbleTimer !== null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (this.bubbleTimer !== null) return;
+    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.bubbleTimer = window.setInterval(() => this.gillTick(), 400);
   }
 
@@ -969,12 +984,43 @@ export class FishingUI {
     $(this.el, 'tankGBubs').innerHTML = '';
   }
 
+  /** Keep the COLLECT button and the earning rate on the aquarium screen current. */
+  private refreshTips(): void {
+    const p = this.app.progress;
+    const n = p.pendingTips();
+    const btn = $<HTMLButtonElement>(this.el, 'tankCollect');
+    btn.classList.toggle('hidden', n < 1);
+    const html = `COLLECT TIPS · ${n} ${COIN}`;
+    if (btn.dataset.n !== String(n)) {
+      btn.dataset.n = String(n);
+      btn.innerHTML = html;
+    }
+  }
+
+  /** A little shower of coins from the button, for the collecting. */
+  private burstCoins(from: HTMLElement): void {
+    if (this.reducedMotion) return;
+    const box = $(this.el, 'tankScr').getBoundingClientRect();
+    const r = from.getBoundingClientRect();
+    for (let i = 0; i < 9; i++) {
+      const c = document.createElement('img');
+      c.className = 'coinfly';
+      c.src = harbourAsset('coin.png');
+      c.alt = '';
+      c.style.cssText = `left:${r.left - box.left + r.width / 2}px;top:${r.top - box.top + r.height / 2}px;--dx:${Math.round((Math.random() - 0.5) * 120)}px;--dy:${Math.round(60 + Math.random() * 80)}px;animation-delay:${i * 40}ms`;
+      c.addEventListener('animationend', () => c.remove());
+      $(this.el, 'tankScr').appendChild(c);
+    }
+  }
+
   /** Every so often a fish with gills blows a few bubbles from where its gills are RIGHT NOW (the facing direction is read from its flip). */
   private gillTick(): void {
     if (!this.openSet.has('tankScr')) {
       this.stopGillBubbles();
       return;
     }
+    this.refreshTips();
+    if (this.reducedMotion) return;
     const box = $(this.el, 'tankScr').getBoundingClientRect();
     const layer = $(this.el, 'tankGBubs');
     const now = performance.now();
@@ -1032,7 +1078,9 @@ export class FishingUI {
     const weird = p.tank.filter((f) => f.aberrant).length;
     const scr = $(this.el, 'tankScr');
     scr.className = `tankscr lvl-${p.tankLevel}${this.openSet.has('tankScr') ? '' : ' hidden'}`;
-    $(this.el, 'tankTitle').innerHTML = `<b>${t.name}</b><span>${p.tank.length}/${t.capacity} fish${weird ? ` · ${weird} aberrant` : ''}</span>`;
+    const rate = p.tipsPerMinute;
+    $(this.el, 'tankTitle').innerHTML = `<b>${t.name}</b><span>${p.tank.length}/${t.capacity} fish${weird ? ` · ${weird} aberrant` : ''}</span><span>${rate > 0 ? `tips ≈ ${rate.toFixed(rate < 10 ? 1 : 0)}/min ${COIN}` : 'no tips yet – add fish'}</span>`;
+    this.refreshTips();
     $(this.el, 'tankEmpty').classList.toggle('hidden', p.tank.length > 0);
     // bubbles drifting up (a fixed set: pure decoration)
     const bubbles = $(this.el, 'tankBubbles');
@@ -1059,10 +1107,12 @@ export class FishingUI {
     const t = p.tankSpec;
     const weird = p.tank.filter((f) => f.aberrant).length;
     $(this.el, 'tankSummary').textContent = `— ${t.name} · ${p.tank.length}/${t.capacity} fish${weird ? ` · ${weird} aberrant` : ''}`;
+    const br = tipsBreakdown(p.tank, t);
     const n = p.nextTank;
-    $(this.el, 'tankHint').innerHTML = n
-      ? `Next: <b>${n.name}</b> – room for ${n.capacity} fish, species up to difficulty ${'★'.repeat(n.maxTier)}${n.aberrant && !t.aberrant ? ', and aberrant forms' : ''}. This tank takes difficulty ${'★'.repeat(t.maxTier)}${t.aberrant ? ' and aberrant forms' : ', no aberrant forms'}.`
-      : `The ${t.name} holds anything the sea can offer.`;
+    const earn = `Visitors tip <b>${br.total.toFixed(1)}</b> ${COIN}/min (ticket ×${t.ticket}, variety +${Math.round((br.variety - 1) * 100)}%; aberrant fish draw ×1.5); up to ${TIPS_CAP_MIN / 60} hours of tips wait for you.`;
+    $(this.el, 'tankHint').innerHTML = `${earn}<br>` + (n
+      ? `Next: <b>${n.name}</b> – room for ${n.capacity} fish, species up to difficulty ${'★'.repeat(n.maxTier)}${n.aberrant && !t.aberrant ? ', and aberrant forms' : ''}, ticket ×${n.ticket}. This tank takes difficulty ${'★'.repeat(t.maxTier)}${t.aberrant ? ' and aberrant forms' : ', no aberrant forms'}.`
+      : `The ${t.name} holds anything the sea can offer.`);
     const buy = $<HTMLButtonElement>(this.el, 'tankBuy');
     buy.innerHTML = n ? `UPGRADE: ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'BEST AQUARIUM OWNED';
     buy.disabled = !n || !p.canBuyTank();
@@ -1076,7 +1126,7 @@ export class FishingUI {
         const ok = p.tankAccepts(f);
         const row = document.createElement('div');
         row.className = `trow${f.aberrant ? ' weird' : ''}${ok.ok ? '' : ' no'}`;
-        row.innerHTML = `<img src="${spriteUrlFromKey(f.spriteKey)}" alt="" /><div class="tinfo"><b>${f.name}</b><span>${f.weightKg.toFixed(2)} kg · ${f.value} ${COIN}</span>${ok.ok ? '' : `<em>${ok.reason}</em>`}</div><button class="btn" data-add="${f.id}" ${ok.ok ? '' : 'disabled'}>ADD</button>`;
+        row.innerHTML = `<img src="${spriteUrlFromKey(f.spriteKey)}" alt="" /><div class="tinfo"><b>${f.name}</b><span>${f.weightKg.toFixed(2)} kg · ${f.value} ${COIN}</span>${ok.ok ? `<em class="gain">+${Math.max(0, tipsPerMinute([...p.tank, f], t) - br.total).toFixed(2)}/min tips</em>` : `<em>${ok.reason}</em>`}</div><button class="btn" data-add="${f.id}" ${ok.ok ? '' : 'disabled'}>ADD</button>`;
         list.appendChild(row);
       }
     } else {
@@ -1084,7 +1134,7 @@ export class FishingUI {
       for (const f of p.tank) {
         const row = document.createElement('div');
         row.className = `trow${f.aberrant ? ' weird' : ''}`;
-        row.innerHTML = `<img src="${spriteUrlFromKey(f.spriteKey)}" alt="" /><div class="tinfo"><b>${f.name}</b><span>${f.weightKg.toFixed(2)} kg · worth ${f.value} ${COIN}</span></div><button class="btn" data-ret="${f.id}">TO HOLD</button>`;
+        row.innerHTML = `<img src="${spriteUrlFromKey(f.spriteKey)}" alt="" /><div class="tinfo"><b>${f.name}</b><span>${f.weightKg.toFixed(2)} kg · earns ${(br.per[p.tank.indexOf(f)] ?? 0).toFixed(2)}/min</span></div><button class="btn" data-ret="${f.id}">TO HOLD</button>`;
         list.appendChild(row);
       }
     }

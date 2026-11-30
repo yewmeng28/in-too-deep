@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABERRATIONS, aberrationKey } from '../src/core/aberrations';
-import { describeFish, hasGills, MAX_TANK, minTankFor, motionOf, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
+import { ABERRANT_APPEAL, describeFish, hasGills, TIPS_CAP_MIN, TIPS_PER_MIN, tipsBreakdown, tipsPerMinute, MAX_TANK, minTankFor, motionOf, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
 import { ALL_SPECIES } from '../src/core/fishData';
 import type { CatchResult } from '../src/core/fishingTypes';
 import { Progress } from '../src/core/progression';
@@ -226,5 +226,99 @@ describe('swim rate follows swim speed', () => {
     expect(avg(fast.map((l) => l.cycle))).toBeLessThan(avg(slow.map((l) => l.cycle)));
     // same id => same speed, so only size differs
     expect(swimLane('same', 2).cycle).toBeGreaterThan(swimLane('same', 0.5).cycle);
+  });
+});
+
+describe('visitor tips (aquarium revenue)', () => {
+  const tf = (spriteKey: string, value: number, aberrant = false) => ({ spriteKey, value, aberrant });
+  const bowl = TANKS[0];
+
+  it('an empty tank earns nothing, and tips scale with what the fish would have sold for', () => {
+    expect(tipsPerMinute([], bowl)).toBe(0);
+    expect(tipsPerMinute([tf('fish-perch', 100)], bowl)).toBeCloseTo(100 * TIPS_PER_MIN * 1.05, 6);
+    expect(tipsPerMinute([tf('fish-perch', 200)], bowl)).toBeGreaterThan(tipsPerMinute([tf('fish-perch', 100)], bowl));
+  });
+
+  it('aberrant fish draw more, a grander tank charges more, and variety adds a capped bonus', () => {
+    const plain = tipsPerMinute([tf('fish-perch', 100)], TANKS[1]);
+    const weird = tipsPerMinute([tf(`fish-ab-${firstAberrationOf('perch')}`, 100, true)], TANKS[1]);
+    expect(weird / plain).toBeCloseTo(ABERRANT_APPEAL, 6);
+    const fish = [tf('fish-perch', 100)];
+    for (let i = 1; i < TANKS.length; i++) expect(tipsPerMinute(fish, TANKS[i])).toBeGreaterThan(tipsPerMinute(fish, TANKS[i - 1]));
+    const same = tipsBreakdown([tf('fish-perch', 100), tf('fish-perch', 100)], bowl);
+    const mixed = tipsBreakdown([tf('fish-perch', 100), tf('fish-carp', 100)], bowl);
+    expect(mixed.total).toBeGreaterThan(same.total);
+    const lots = tipsBreakdown(ALL_SPECIES.slice(0, 30).map((s) => tf(`fish-${s.id}`, 10)), TANKS[3]);
+    expect(lots.variety).toBeCloseTo(1.5, 6); // capped at +50%
+    expect(lots.per.reduce((a, b) => a + b, 0)).toBeCloseTo(lots.total, 6);
+  });
+
+  const MIN = 60_000;
+  const tanked = (p: Progress, now: number, value = 100) => {
+    const item = p.recordCatch(fish({ weightKg: 1, tier: 1 }));
+    // make the value predictable by setting it on the stored fish
+    const h = p.hold.find((x) => x.id === item.id)!;
+    (h as { value: number }).value = value;
+    expect(p.keepInTank(item.id, undefined, now)).toEqual({ ok: true });
+  };
+
+  it('tips accumulate with time, are collected as whole coins, and the fraction carries over', () => {
+    const p = new Progress(store());
+    const t0 = 1_000_000_000_000;
+    tanked(p, t0, 100); // 100 * 0.01 * 1 * 1.05 = 1.05 coins/min
+    expect(p.pendingTips(t0)).toBe(0);
+    expect(p.pendingTips(t0 + 10 * MIN)).toBe(10); // 10.5 -> 10
+    const before = p.coins;
+    expect(p.collectTips(t0 + 10 * MIN)).toBe(10);
+    expect(p.coins).toBe(before + 10);
+    expect(p.pendingTips(t0 + 10 * MIN)).toBe(0);
+    const later = p.pendingTips(t0 + 20 * MIN); // the 0.5 coin carried over + another 10.5 earned = 11
+    expect(later).toBeGreaterThanOrEqual(10);
+    expect(later).toBeLessThanOrEqual(11);
+  });
+
+  it('stops growing after the cap, so being away never pays more than six hours', () => {
+    const p = new Progress(store());
+    const t0 = 2_000_000_000_000;
+    tanked(p, t0, 100);
+    const rate = p.tipsPerMinute;
+    expect(p.pendingTips(t0 + 24 * 60 * MIN)).toBe(Math.floor(rate * TIPS_CAP_MIN));
+    expect(p.pendingTips(t0 + 7 * 60 * MIN)).toBe(p.pendingTips(t0 + 100 * 60 * MIN));
+  });
+
+  it('pays old fish at the old rate when the tank changes, and a clock set back earns nothing', () => {
+    const p = new Progress(store());
+    const t0 = 3_000_000_000_000;
+    tanked(p, t0, 100);
+    const r1 = p.tipsPerMinute;
+    tanked(p, t0 + 60 * MIN, 100); // an hour later a second fish arrives (a different value of the rate from now on)
+    expect(p.pendingTips(t0 + 60 * MIN)).toBe(Math.floor(r1 * 60));
+    expect(p.tipsPerMinute).toBeGreaterThan(r1);
+    expect(p.pendingTips(t0)).toBeGreaterThanOrEqual(Math.floor(r1 * 60)); // asking about an earlier moment never goes negative or loses banked tips
+  });
+
+  it('removing a fish keeps the tips already earned, then earns nothing from it', () => {
+    const p = new Progress(store());
+    const t0 = 4_000_000_000_000;
+    tanked(p, t0, 100);
+    const id = p.tank[0].id;
+    expect(p.returnToHold(id, t0 + 30 * MIN)).toEqual({ ok: true });
+    const banked = p.pendingTips(t0 + 30 * MIN);
+    expect(banked).toBeGreaterThan(0);
+    expect(p.pendingTips(t0 + 300 * MIN)).toBe(banked); // an empty tank earns nothing more
+    expect(p.collectTips(t0 + 300 * MIN)).toBe(banked);
+  });
+
+  it('persists the bank and an older tank without a timestamp starts earning from load', () => {
+    const st = store();
+    const a = new Progress(st);
+    const t0 = Date.now() - 20 * MIN;
+    tanked(a, t0, 100);
+    const b = new Progress(st);
+    expect(b.pendingTips(t0 + 20 * MIN)).toBe(a.pendingTips(t0 + 20 * MIN));
+    st.setItem('itd.progress.v1', JSON.stringify({ tank: [{ id: 'x', name: 'Perch', weightKg: 1, value: 100, aberrant: false, spriteKey: 'fish-perch' }], tankBank: -5, tankStamp: 'junk' }));
+    const c = new Progress(st);
+    expect(c.pendingTips(Date.now())).toBe(0);
+    expect(c.pendingTips(Date.now() + 30 * MIN)).toBeGreaterThan(0);
   });
 });

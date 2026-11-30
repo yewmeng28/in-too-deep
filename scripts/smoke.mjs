@@ -20,7 +20,9 @@ const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, ha
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+// Browsers log a bare "Failed to load resource" for every 404 without saying which file, so report failed requests by URL instead.
+page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
 
 const state = () => page.evaluate(() => window.__fishing.session.state);
 const snap = () => page.evaluate(() => window.__fishing.session.getSnapshot());
@@ -104,7 +106,9 @@ try {
   await until(async () => (await state()) === 'BITE_DETECTED', 8000, 'BITE_DETECTED');
   await page.waitForTimeout(350);
   await shot('09-bite');
-  await page.tap('[data-id="main"]'); // HOOK
+  // The HOOK button pulses (a CSS animation), and Playwright's tap waits for an element to stop moving - which it never does
+  // within the 1.5 s bite window. The game handles the press itself, so skip the stability wait.
+  await page.locator('[data-id="main"]').tap({ force: true }); // HOOK
   await until(async () => (await state()) === 'HOOKING', 1500, 'HOOKING');
   await shot('10-hooking');
   await until(async () => (await state()) === 'FISH_FIGHT', 3000, 'FISH_FIGHT');

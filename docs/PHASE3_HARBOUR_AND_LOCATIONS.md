@@ -177,20 +177,22 @@ a shell top and a glowing pearl) in `tools/fish/species4.py`.
 (plus `fish-catalog-4-new-regions` – normal forms by region). Regenerate: `python3 tools/fish/draw_species_catalog.py` (after re-exporting `species_catalog.json`).
 
 
-## Progression: unlocking locations (fish caught OR rod strength)
+## Progression: unlocking locations (fish, rod and boat)
 
-Locations are no longer all open. Each has `unlock: { fish, gear }` in `src/core/locations.ts` and opens when the player has **caught that many fish in total OR owns a rod of that level** –
-whichever they reach first.
+Each location has `unlock: { fish, gear, boat, strict? }` in `src/core/locations.ts`:
 
-| Location | Catch this many fish | …or own this rod |
-|---|---|---|
-| Stillwater Lake | – (always open) | Beginner Rod (1) |
-| Driftwood Bay | 8 | Fiberglass Rod (2) |
-| Mistveil Marsh | 25 | Carbon Rod (3) |
-| Frostbite Fjord, Jade Lantern Lagoon | 45 | Titanium Rod (4) |
-| The Trench | 80 | Deep-Sea Rod (5) |
-| Cinder Caldera | 120 | Obsidian Rod (6) |
-| Sunken Atlantis | 200 | Atlantean Rod (7) |
+* **Early / mid-game** spots open with **enough fish caught OR a strong enough rod**, *and* the right boat.
+* **Late / end-game** spots (`strict`: the Trench, Cinder Caldera, Sunken Atlantis) need **enough fish AND the right boat** – the rod is no shortcut.
+
+| Location | Fish caught | …or rod | Boat |
+|---|---|---|---|
+| Stillwater Lake | – (always open) | Beginner (1) | Rowboat |
+| Driftwood Bay | 8 | Fiberglass (2) | Rowboat |
+| Mistveil Marsh | 25 | Carbon (3) | Rowboat |
+| Frostbite Fjord, Jade Lantern Lagoon | 45 | Titanium (4) | Skiff |
+| The Trench | 80 **and** | – | Trawler |
+| Cinder Caldera | 120 **and** | – | Trawler |
+| Sunken Atlantis | 200 **and** | – | Deep Cruiser |
 
 To make "upgrading your gear" possible there is now a small economy (this was out of scope before; it is the minimum the unlock rule needs):
 
@@ -198,8 +200,16 @@ To make "upgrading your gear" possible there is now a small economy (this was ou
   (uncommon ×1.25, rare ×1.7, **aberrant ×3**).
 * **Gear Shop** (harbour → tap the gear shop): buy the next rod – 250, 900, 1 750, 8 500, 15 000, 37 000 coins (7 rods in all). Each rod **changes the fight**: it reels the fish in faster (+10 % … +60 %) and strains the line less
   (−7 % … −38 % tension), and the shop shows which locations each level opens.
-* **Destination picker** shows locked locations greyed out with a 🔒 and exactly what is missing ("Catch 25 fish (12/25) **or** own the Carbon Rod").
+* **Destination picker** shows locked locations greyed out with a 🔒 and exactly what is missing ("Catch 25 fish (12/25) **or** own the Carbon Rod"; late game: "Catch 80 fish (12/80) **and** own the Trawler").
   Sailing to a locked place is refused with a toast, and the app announces "🔓 New location unlocked" after a catch or a purchase that opens one.
-* Progress (coins, rod level, total catches, the hold) is saved in `localStorage` (`itd.progress.v1`, `src/core/progression.ts`) alongside the aberration log.
+* **Boat Workshop** (harbour → the workshop):
+  * **Boat** – Rowboat, Skiff (1 500), Trawler (8 000), Deep Cruiser (30 000). The boat gates the far locations (table above).
+  * **Fish hold** – Bucket (12 fish), Ice Box (20, 150 coins), Cooler Hold (32, 700), Refrigerated Hold (50, 3 000). When the hold is full a new catch is **let go**: it still counts as caught
+    (collection, unlocks, research) but pays nothing, so you have to go and sell.
+* **Research Journal** (harbour → the research house): landing a fish earns **research points** (`src/core/research.ts`) – its difficulty tier, +5 × tier the first time you land a species, +3 for an
+  aberrant catch and +15 for an aberrant form you have never caught. Spend them on seven permanent techniques, three levels each (30 / 80 / 160 RP):
+  Quick Eyes (+10 % hook window per level), Calm Line (−5 % line strain), Patient Angler (−8 % wait for a bite), Strong Arms (+5 % reel speed), Tired Fish (+8 % stamina drain),
+  Fishmonger (+5 % sale price), Oddity Lure (+20 % aberration chance).
+* Progress (coins, rod / boat / hold levels, total catches, the hold, research points and techniques) is saved in `localStorage` (`itd.progress.v1`, `src/core/progression.ts`) alongside the collection.
 
 Dev switches: `?unlockall=1` opens every location, `?coins=5000` grants coins (e.g. `/?fast=1&debug=1&unlockall=1&coins=5000`). Pacing numbers (thresholds, costs, sell values) are first guesses, not playtested.

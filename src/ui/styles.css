@@ -249,3 +249,14 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .fd-ab { width: 92px; }
 .fd-ab .w, .log-card .w { display: block; font-size: 9px; opacity: .8; color: var(--accent); }
 .log-card .w { font-size: 10px; }
+
+/* research journal */
+.tech-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 8px 0 12px; max-height: 52vh; overflow-y: auto; }
+.tech-card { display: flex; flex-direction: column; gap: 3px; text-align: left; background: rgba(20,38,68,.9); border: 2px solid rgba(255,255,255,.2); border-radius: 12px; padding: 8px; }
+.tech-card.maxed { border-color: #3fd17f; }
+.tech-card b { font-size: 13px; }
+.tech-card .pips { color: var(--accent); letter-spacing: 3px; font-size: 12px; }
+.tech-card .meta { font-size: 10px; opacity: .75; }
+.tech-card .unlocks { font-size: 10px; color: #9fd0ff; }
+.tech-card .btn { margin-top: auto; min-height: 38px; font-size: 12px; padding: 4px 10px; }
+.chip.rp { background: rgba(40, 90, 120, .85); }

@@ -7,7 +7,8 @@ import { CalibrationUI } from './CalibrationUI';
 
 import { aberrantSpriteUrl, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
-import { GEAR, requirementText } from '../core/progression';
+import { BOATS, GEAR, HOLDS, requirementText } from '../core/progression';
+import { effectText, nextCost, TECHNIQUES } from '../core/research';
 import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
 import { ALL_SPECIES, SPECIES } from '../core/fishData';
 import type { HarbourSpot } from '../scenes/HarbourScene';
@@ -83,6 +84,7 @@ export class FishingUI {
         <div class="top-right">
           <span class="chip coins hidden" data-id="coinChip"></span>
           <span class="chip gear hidden" data-id="gearChip"></span>
+          <span class="chip rp hidden" data-id="rpChip"></span>
           <span class="chip loc hidden" data-id="locChip"></span>
           <span class="chip" data-id="motionChip">TOUCH</span>
           <button class="icon hidden" data-id="btnHarbour" aria-label="Back to harbour">⚓</button>
@@ -176,6 +178,29 @@ export class FishingUI {
             <button class="btn primary big" data-id="gearBuy">BUY</button>
             <button class="btn big" data-id="gearClose">BACK</button>
           </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="boatOv">
+        <div class="panel wide"><h2>Boat Workshop <span class="small" data-id="boatCoins"></span></h2>
+          <p class="small">A better boat reaches farther waters (the late game needs the right boat and the fish). A bigger hold carries more catch before you must sell.</p>
+          <div class="row tight tabs">
+            <button class="btn tab on" data-wtab="boat">⛵ BOAT</button>
+            <button class="btn tab" data-wtab="hold">🧊 FISH HOLD</button>
+          </div>
+          <div class="gear-list" data-id="boatList"></div>
+          <div class="row">
+            <button class="btn primary big" data-id="boatBuy">BUY</button>
+            <button class="btn big" data-id="boatClose">BACK</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" data-id="researchOv">
+        <div class="panel wide"><h2>Research Journal <span class="small" data-id="rpBalance"></span></h2>
+          <p class="small">Landing fish earns research points – more for harder fish, a first-ever species and new aberrations. Spend them on permanent techniques.</p>
+          <div class="tech-list" data-id="techList"></div>
+          <button class="btn big" data-id="researchClose">BACK</button>
         </div>
       </div>
 
@@ -277,6 +302,29 @@ export class FishingUI {
     click('gearBuy', () => {
       if (app.buyGear()) this.toast(`Bought the ${app.progress.gear.name}!`, 2800);
       this.renderGear();
+      this.refreshHold();
+    });
+    click('boatClose', () => this.closeOv('boatOv'));
+    click('researchClose', () => this.closeOv('researchOv'));
+    this.el.querySelectorAll<HTMLElement>('[data-wtab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.wtab = b.dataset.wtab === 'hold' ? 'hold' : 'boat';
+        this.renderWorkshop();
+      }),
+    );
+    click('boatBuy', () => {
+      if (this.wtab === 'boat') {
+        if (app.buyBoat()) this.toast(`Bought the ${app.progress.boat.name}!`, 2800);
+      } else if (app.buyHold()) this.toast(`Bought the ${app.progress.holdSpec.name}!`, 2800);
+      this.renderWorkshop();
+      this.refreshHold();
+    });
+    $(this.el, 'techList').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tech]');
+      if (!b || b.disabled) return;
+      const t = TECHNIQUES.find((x) => x.id === b.dataset.tech);
+      if (t && app.buyTechnique(t.id)) this.toast(`Learned ${t.name} ${app.progress.techniqueLevel(t.id)}!`, 2400);
+      this.renderResearch();
       this.refreshHold();
     });
     click('logClose', () => this.closeLog());
@@ -548,7 +596,7 @@ export class FishingUI {
     const done = st === 'CAUGHT' || st === 'FISH_ESCAPED';
     this.cls('result', 'hidden', !done);
     if (done) {
-      const key = st + (s.lastCatch?.weightKg ?? '') + (s.lastCatch?.speciesId ?? '') + (s.escapeReason ?? '') + this.app.lastCatchIsNew;
+      const key = st + (s.lastCatch?.weightKg ?? '') + (s.lastCatch?.speciesId ?? '') + (s.escapeReason ?? '') + this.app.lastCatchIsNew + this.app.lastCatchKept + this.app.lastResearchGain;
       this.set('result', key, () => this.renderResult(s));
       ($(this.el, 'again') as HTMLButtonElement).disabled = !s.resultReady;
       ($(this.el, 'resHarbour') as HTMLButtonElement).disabled = !s.resultReady;
@@ -584,10 +632,10 @@ export class FishingUI {
       img.src = spriteUrlFromKey(c.spriteKey);
       img.classList.remove('hidden');
       $(this.el, 'resName').textContent = c.speciesName;
-      $(this.el, 'resLine').textContent = `${c.weightKg.toFixed(2)} kg · worth ${this.app.lastCatchValue} coins`;
+      $(this.el, 'resLine').textContent = this.app.lastCatchKept ? `${c.weightKg.toFixed(2)} kg · worth ${this.app.lastCatchValue} coins` : `${c.weightKg.toFixed(2)} kg · hold full – let go (no coins)`;
       const n = this.app.session.caughtThisSession.length;
       const stars = c.tier ? '★'.repeat(c.tier) + '☆'.repeat(5 - c.tier) : '';
-      const bits = [c.hookQuality === 'PERFECT' ? 'Perfect hook' : '', c.rarity && c.rarity !== 'ABERRANT' ? c.rarity[0] + c.rarity.slice(1).toLowerCase() : '', stars ? `Difficulty ${stars}` : '', `${n} caught this session`];
+      const bits = [c.hookQuality === 'PERFECT' ? 'Perfect hook' : '', c.rarity && c.rarity !== 'ABERRANT' ? c.rarity[0] + c.rarity.slice(1).toLowerCase() : '', stars ? `Difficulty ${stars}` : '', `${n} caught this session`, this.app.lastResearchGain > 0 ? `+${this.app.lastResearchGain} research` : ''];
       $(this.el, 'resSmall').textContent = bits.filter(Boolean).join(' · ');
     } else {
       $(this.el, 'resTitle').textContent = 'IT GOT AWAY';
@@ -610,7 +658,7 @@ export class FishingUI {
   onEnterHarbour(): void {
     this.hideFishingChrome();
     for (const id of ['btnHarbour', 'btnPause', 'locChip']) $(this.el, id).classList.add('hidden');
-    for (const id of ['coinChip', 'gearChip']) $(this.el, id).classList.remove('hidden');
+    for (const id of ['coinChip', 'gearChip', 'rpChip']) $(this.el, id).classList.remove('hidden');
     $(this.el, 'harbourBar').classList.remove('hidden');
     this.last = {};
     $(this.el, 'status').textContent = 'Harbour';
@@ -620,7 +668,8 @@ export class FishingUI {
 
   onEnterFishing(loc: LocationDef): void {
     $(this.el, 'harbourBar').classList.add('hidden');
-    for (const id of ['coinChip', 'gearChip']) $(this.el, id).classList.add('hidden');
+    for (const id of ['coinChip', 'gearChip', 'rpChip']) $(this.el, id).classList.add('hidden');
+    if (this.app.progress.holdFull) this.toast('Your fish hold is full – sell at the Fish Market, or new catches will be let go.', 4200);
     $(this.el, 'btnPause').classList.remove('hidden');
     const chip = $(this.el, 'locChip');
     chip.textContent = loc.name;
@@ -634,10 +683,11 @@ export class FishingUI {
   private refreshHold(): void {
     const p = this.app.progress;
     const weird = p.hold.filter((h) => h.aberrant).length;
-    $(this.el, 'hold').textContent = p.hold.length === 0 ? 'Fish hold: empty' : `Fish hold: ${p.hold.length} fish · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
+    $(this.el, 'hold').textContent = p.hold.length === 0 ? `Fish hold: empty (0/${p.holdCapacity})` : `Fish hold: ${p.hold.length}/${p.holdCapacity}${p.holdFull ? ' FULL' : ''} · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
     $(this.el, 'logCount').textContent = `${this.app.codex.speciesCount}/${ALL_SPECIES.length}`;
     $(this.el, 'coinChip').textContent = `🪙 ${p.coins}`;
     $(this.el, 'gearChip').textContent = `🎣 ${p.gear.name}`;
+    $(this.el, 'rpChip').textContent = `🔬 ${p.researchPoints} RP`;
   }
 
   /** a tap on a harbour hotspot */
@@ -646,6 +696,8 @@ export class FishingUI {
     if (spot === 'boat' || spot === 'sign') this.openDestinations();
     else if (spot === 'fishMarket') this.openMarket();
     else if (spot === 'gearShop') this.openGear();
+    else if (spot === 'boatWorkshop') this.openWorkshop();
+    else if (spot === 'research') this.openResearch();
     else this.toast(`${SPOT_NAMES[spot] ?? 'This building'} — coming soon!`, 2200);
   }
 
@@ -729,7 +781,7 @@ export class FishingUI {
 
   private renderMarket(): void {
     const p = this.app.progress;
-    $(this.el, 'marketCoins').textContent = `— you have ${p.coins} coins`;
+    $(this.el, 'marketCoins').textContent = `— you have ${p.coins} coins · hold ${p.hold.length}/${p.holdCapacity}`;
     const list = $(this.el, 'holdList');
     list.innerHTML = '';
     if (p.hold.length === 0) list.innerHTML = '<p class="small">Your hold is empty. Go catch something!</p>';
@@ -769,6 +821,76 @@ export class FishingUI {
     const n = p.nextGear;
     buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'FULLY UPGRADED';
     buy.disabled = !n || !p.canBuyNext();
+  }
+
+  // ------------------------------------------------------------------ boat workshop + research journal
+  private wtab: 'boat' | 'hold' = 'boat';
+
+  openWorkshop(): void {
+    this.renderWorkshop();
+    this.openOv('boatOv');
+  }
+
+  private renderWorkshop(): void {
+    const p = this.app.progress;
+    $(this.el, 'boatCoins').textContent = `— you have ${p.coins} coins`;
+    this.el.querySelectorAll<HTMLElement>('[data-wtab]').forEach((b) => b.classList.toggle('on', b.dataset.wtab === this.wtab));
+    const list = $(this.el, 'boatList');
+    list.innerHTML = '';
+    const buy = $<HTMLButtonElement>(this.el, 'boatBuy');
+    if (this.wtab === 'boat') {
+      for (const b of BOATS) {
+        const owned = b.level <= p.boatLevel;
+        const next = b.level === p.boatLevel + 1;
+        const opens = LOCATIONS.filter((l) => l.unlock.boat === b.level && b.level > 1).map((l) => l.name);
+        const card = document.createElement('div');
+        card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
+        card.innerHTML = `<b>${b.name}</b><span class="tag">Level ${b.level}${b.level === p.boatLevel ? ' · YOUR BOAT' : owned ? ' · owned' : ` · ${b.cost} 🪙`}</span>
+          <span class="meta">${b.blurb}</span>
+          ${opens.length ? `<span class="unlocks">Needed for: ${opens.join(', ')}</span>` : ''}`;
+        list.appendChild(card);
+      }
+      const n = p.nextBoat;
+      buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'BEST BOAT OWNED';
+      buy.disabled = !n || !p.canBuyBoat();
+    } else {
+      for (const h of HOLDS) {
+        const owned = h.level <= p.holdLevel;
+        const next = h.level === p.holdLevel + 1;
+        const card = document.createElement('div');
+        card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
+        card.innerHTML = `<b>${h.name}</b><span class="tag">Level ${h.level}${h.level === p.holdLevel ? ' · IN USE' : owned ? ' · owned' : ` · ${h.cost} 🪙`}</span>
+          <span class="meta">Holds ${h.capacity} fish. When it is full, new catches are let go.</span>`;
+        list.appendChild(card);
+      }
+      const n = p.nextHold;
+      buy.textContent = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} 🪙` : 'BIGGEST HOLD OWNED';
+      buy.disabled = !n || !p.canBuyHold();
+    }
+  }
+
+  openResearch(): void {
+    this.renderResearch();
+    this.openOv('researchOv');
+  }
+
+  private renderResearch(): void {
+    const p = this.app.progress;
+    $(this.el, 'rpBalance').textContent = `— ${p.researchPoints} research points`;
+    const list = $(this.el, 'techList');
+    list.innerHTML = '';
+    for (const t of TECHNIQUES) {
+      const lv = p.techniqueLevel(t.id);
+      const cost = nextCost(t, lv);
+      const pips = Array.from({ length: t.costs.length }, (_, i) => (i < lv ? '●' : '○')).join(' ');
+      const card = document.createElement('div');
+      card.className = `tech-card${cost === null ? ' maxed' : ''}`;
+      card.innerHTML = `<b>${t.icon} ${t.name}</b><span class="pips">${pips}</span>
+        <span class="meta">${t.blurb}</span>
+        <span class="unlocks">${effectText(t, lv)}${cost !== null ? ` → ${effectText(t, lv + 1)}` : ' (max)'}</span>
+        <button class="btn" data-tech="${t.id}" ${cost !== null && p.researchPoints >= cost ? '' : 'disabled'}>${cost === null ? 'MASTERED' : `RESEARCH · ${cost} RP`}</button>`;
+      list.appendChild(card);
+    }
   }
 
   // ------------------------------------------------------------------ aberration log

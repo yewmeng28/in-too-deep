@@ -81,6 +81,26 @@ try {
   await page.locator('[data-id="gearBuy"]').tap({ force: true });
   check((await app(() => window.__fishing.app.progress.gearLevel)) === 2, 'buying the Fiberglass Rod works');
   await page.tap('[data-id="gearClose"]');
+
+  // boat workshop: the Skiff is out of reach with no coins; the hold tab lists the upgrades
+  await app(() => window.__fishing.app.ui.openWorkshop());
+  await page.waitForSelector('[data-id="boatBuy"]', { state: 'visible' });
+  check(await page.locator('[data-id="boatBuy"]').isDisabled(), 'the Skiff cannot be bought without the coins');
+  await shot('02f-boat-workshop');
+  await page.locator('[data-wtab="hold"]').tap({ force: true });
+  check((await page.locator('#ui .gear-card').count()) >= 4, 'the workshop lists the fish hold upgrades');
+  await page.tap('[data-id="boatClose"]');
+
+  // research journal: points buy a technique
+  await app(() => window.__fishing.app.progress.addResearch(30));
+  await app(() => window.__fishing.app.ui.openResearch());
+  await page.waitForSelector('.tech-card', { state: 'visible' });
+  check((await page.locator('.tech-card').count()) === 7, 'the research journal lists 7 techniques');
+  await shot('02g-research');
+  await page.locator('[data-tech="quickEyes"]').tap({ force: true });
+  check((await app(() => window.__fishing.app.progress.techniqueLevel('quickEyes'))) === 1, 'spending research points learns a technique');
+  await page.tap('[data-id="researchClose"]');
+
   await page.tap('[data-id="sail"]');
   await page.waitForSelector('.dest-card', { state: 'visible' });
   check((await page.locator('.dest-card.locked').count()) === 6, 'the new rod unlocked Driftwood Bay');

@@ -1,0 +1,27 @@
+{
+  "name": "in-too-deep",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "In Too Deep - fishing game (Phase 2: first playable fishing loop)",
+  "scripts": {
+    "dev": "vite --host",
+    "dev:https": "HTTPS=1 vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0",
+    "@vitejs/plugin-basic-ssl": "^2.0.0",
+    "playwright-core": "^1.49.0"
+  }
+}

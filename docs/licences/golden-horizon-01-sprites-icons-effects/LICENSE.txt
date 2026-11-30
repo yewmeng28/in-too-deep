@@ -1,0 +1,30 @@
+GOLDEN HORIZON ASSET COLLECTION
+Creator / attribution party: Fabian Berndsen
+
+The original art and model files included in the released collection are
+licensed under Creative Commons Attribution 4.0 International (CC BY 4.0),
+to the extent Fabian Berndsen holds rights that can be licensed.
+
+License: https://creativecommons.org/licenses/by/4.0/
+Full legal terms: https://creativecommons.org/licenses/by/4.0/legalcode.en
+
+You may use, modify and share the licensed material, including in commercial
+projects, under those terms. Give appropriate credit to Fabian Berndsen,
+include the license link, and indicate if you changed the assets. Do not
+suggest that Fabian Berndsen endorses your project. The full license governs.
+
+Suggested credit:
+Golden Horizon assets by Fabian Berndsen, licensed under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+For modified assets, add a short statement such as:
+Modified by [your name]: recoloured and adapted for this project.
+
+This collection contains AI-assisted artwork and original project modelling.
+No licensed Asset Store / ThirdParty files are included. Items withheld for
+unresolved provenance are not part of the release and receive no grant here.
+The game executable, game code and Golden Horizon branding are not included
+in this asset grant. No trademark or endorsement permission is implied.
+
+Assets and authoring studies are provided as-is. See the collection manifest
+and per-model notes for formats, readiness and known limitations.

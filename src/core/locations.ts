@@ -249,3 +249,8 @@ export function pickCatch(loc: LocationDef, rng: Rng): FishSpecies {
   }
   return base;
 }
+
+/** The locations where a species can be caught. */
+export function habitatsOf(speciesId: string): LocationDef[] {
+  return LOCATIONS.filter((l) => l.species.some((s) => s.id === speciesId));
+}

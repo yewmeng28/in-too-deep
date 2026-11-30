@@ -25,9 +25,9 @@ describe('species collection', () => {
     c.record(catchOf('tilapia', 1.2));
     c.record(catchOf('tilapia', 2.0));
     c.record(catchOf('tilapia', 0.5));
-    expect(c.speciesRecord('tilapia')).toEqual({ count: 3, bestKg: 2.0 });
+    expect(c.speciesRecord('tilapia')).toEqual({ count: 3, minKg: 0.5, maxKg: 2.0 });
     expect(c.speciesCount).toBe(1);
-    expect(new Codex(st).speciesRecord('tilapia')).toEqual({ count: 3, bestKg: 2.0 });
+    expect(new Codex(st).speciesRecord('tilapia')).toEqual({ count: 3, minKg: 0.5, maxKg: 2.0 });
   });
 
   it('files an aberrant catch under its base species', () => {
@@ -37,12 +37,25 @@ describe('species collection', () => {
     expect(c.speciesRecord('sardine-hollow')).toBeUndefined();
   });
 
+  it('records the heaviest and lightest of each aberrant form separately', () => {
+    const st = mem();
+    const c = new Codex(st);
+    c.record(catchOf('sardine-hollow', 0.4, 'sardine'));
+    c.record(catchOf('sardine-hollow', 0.9, 'sardine'));
+    c.record(catchOf('sardine-hollow', 0.2, 'sardine'));
+    expect(c.aberrationRecord('sardine-hollow')).toEqual({ count: 3, minKg: 0.2, maxKg: 0.9 });
+    expect(c.aberrationRecord('sardine-glass')).toBeUndefined();
+    expect(new Codex(st).aberrationRecord('sardine-hollow')?.maxKg).toBe(0.9);
+  });
+
   it('survives corrupt storage', () => {
     const st = mem();
     st.setItem('itd.species.v1', '{oops');
     expect(new Codex(st).speciesCount).toBe(0);
     st.setItem('itd.species.v1', JSON.stringify({ perch: { count: 'x' }, tilapia: { count: 2, bestKg: 1 } }));
-    expect(new Codex(st).speciesCount).toBe(1);
+    const c = new Codex(st);
+    expect(c.speciesCount).toBe(1);
+    expect(c.speciesRecord('tilapia')).toEqual({ count: 2, minKg: 1, maxKg: 1 }); // an older save: bestKg stands in for both
   });
 });
 

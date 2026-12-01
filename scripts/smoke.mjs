@@ -118,10 +118,37 @@ try {
   check((await app(() => window.__fishing.app.progress.tank.length)) === 1, 'a fish can be moved from the hold into the aquarium');
   await page.locator('[data-id="tankClose"]').tap({ force: true });
   await page.waitForSelector('.tf', { state: 'attached' });
-  await page.waitForTimeout(900);
-  await shot('02i-aquarium');
+  await page.waitForTimeout(600);
   check((await page.locator('.tf').count()) === 1, 'the aquarium screen shows the fish swimming');
   check((await app(() => window.__fishing.app.progress.pendingTips(Date.now() + 3 * 3600 * 1000))) > 0, 'the aquarium earns visitor tips over time');
+  await page.locator('[data-id="tankBack"]').tap({ force: true });
+
+  // a well-stocked Reef Tank for the screenshots: upgrade twice, then keep a varied collection (two aberrant forms among them)
+  await app(() => {
+    const p = window.__fishing.app.progress;
+    p.grant(3000);
+    p.buyNextTank();
+    p.buyNextTank();
+    const common = [['koi', 'Koi', 3.2, 2], ['goldfish', 'Goldfish', 0.3, 2], ['tilapia', 'Tilapia', 1.4, 1], ['seahorse', 'Seahorse', 0.05, 2], ['sea-turtle', 'Sea Turtle', 60, 3], ['jellyfish', 'Jellyfish', 2.5, 3], ['arowana', 'Arowana', 4.5, 4], ['royal-angelfish', 'Royal Angelfish', 2, 4], ['catfish', 'Catfish', 5, 3]];
+    for (const [id, name, kg, tier] of common) {
+      const r = p.recordCatch({ speciesId: id, speciesName: name, weightKg: kg, hookQuality: 'GOOD', spriteKey: 'fish-' + id, tier, rarity: 'COMMON' });
+      p.keepInTank(r.id, r);
+    }
+    for (const [key, name, base, tier] of [['koi-ember', 'Ember Koi', 'koi', 2], ['sardine-hollow', 'Hollow Sardine', 'sardine', 1]]) {
+      const r = p.recordCatch({ speciesId: key, speciesName: name, weightKg: 1, hookQuality: 'PERFECT', spriteKey: 'fish-ab-' + key, tier, rarity: 'ABERRANT', aberration: { key, name, trait: '', baseSpeciesId: base } });
+      p.keepInTank(r.id, r);
+    }
+  });
+  await app(() => window.__fishing.app.ui.openTank());
+  await page.waitForSelector('.tf', { state: 'attached' });
+  await page.waitForTimeout(2600); // let the fish spread out and a few gill bubbles rise
+  await shot('02i-aquarium');
+  check((await page.locator('.tf').count()) === (await app(() => window.__fishing.app.progress.tank.length)), 'every kept fish is swimming in the tank');
+  await page.locator('[data-id="tankManage"]').tap({ force: true });
+  await page.waitForSelector('[data-add],[data-ret]', { state: 'attached' });
+  await page.waitForTimeout(400);
+  await shot('02k-aquarium-manage');
+  await page.locator('[data-id="tankClose"]').tap({ force: true });
   await page.locator('[data-id="tankBack"]').tap({ force: true });
   await page.tap('[data-id="sail"]');
   await page.waitForSelector('.dest-card', { state: 'visible' });

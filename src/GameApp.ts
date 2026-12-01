@@ -35,6 +35,8 @@ export class GameApp {
   /** the most recent catch as stored (so it can be moved into the aquarium) and whether it already was */
   lastCatchItem: CatchRecord | null = null;
   lastCatchTanked = false;
+  /** the most recent catch was sold by the courier */
+  lastCatchSold = false;
   /** research points the most recent catch earned */
   lastResearchGain = 0;
   /** true when the most recent catch was the first of its aberration (drives the NEW DISCOVERY badge) */
@@ -134,6 +136,7 @@ export class GameApp {
     this.lastCatchKept = rec.kept;
     this.lastCatchItem = rec;
     this.lastCatchTanked = false;
+    this.lastCatchSold = false;
     this.lastResearchGain = researchPointsFor({ tier: result.tier, aberrant: !!result.aberration }, firstOfSpecies, this.lastCatchIsNew);
     this.progress.addResearch(this.lastResearchGain);
     this.announceUnlocks(before);
@@ -219,7 +222,9 @@ export class GameApp {
   /** Can the fish just caught go into the aquarium? (the catch card's KEEP button) */
   canKeepLastCatch(): TankCheck {
     if (!this.lastCatchItem) return { ok: false, reason: 'Nothing to keep.' };
+    if (this.progress.courierLevel < 1) return { ok: false, reason: 'Sail home to add it to your aquarium, or research the Courier.' };
     if (this.lastCatchTanked) return { ok: false, reason: 'Already in your aquarium.' };
+    if (this.lastCatchSold) return { ok: false, reason: 'Already sold.' };
     return this.progress.tankAccepts(this.lastCatchItem);
   }
 
@@ -227,11 +232,18 @@ export class GameApp {
   keepLastCatch(): TankCheck {
     const item = this.lastCatchItem;
     if (!item) return { ok: false, reason: 'Nothing to keep.' };
-    const r = this.progress.keepInTank(item.id, item);
+    const r = this.progress.courierSend(item.id, 'tank');
     if (r.ok) {
       this.lastCatchTanked = true;
       this.audio.play('discovery');
     }
+    return r.ok ? { ok: true } : r;
+  }
+
+  /** Send a fish home by courier from the sea (needs the Courier research). */
+  courierSend(id: string, dest: 'tank' | 'market') {
+    const r = this.progress.courierSend(id, dest);
+    if (r.ok) this.audio.play(dest === 'market' ? 'hookPerfect' : 'discovery');
     return r;
   }
 

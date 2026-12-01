@@ -101,7 +101,7 @@ try {
   await app(() => window.__fishing.app.progress.addResearch(30));
   await app(() => window.__fishing.app.ui.openResearch());
   await page.waitForSelector('.tech-card', { state: 'visible' });
-  check((await page.locator('.tech-card').count()) === 8, 'the research journal lists 8 techniques');
+  check((await page.locator('.tech-card').count()) === 9, 'the research journal lists 9 techniques');
   await shot('02g-research');
   await page.locator('[data-tech="quickEyes"]').tap({ force: true });
   check((await app(() => window.__fishing.app.progress.techniqueLevel('quickEyes'))) === 1, 'spending research points learns a technique');

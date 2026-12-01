@@ -418,13 +418,28 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .holdbtn, .harbour-bar button.hold { cursor: pointer; border: 0; color: #fff; font: inherit; }
 @media (max-width: 700px) { .hull-layout { grid-template-columns: 1fr; } }
 
-/* sailing home */
-.voyage { position: absolute; inset: 0; background: linear-gradient(#5aa6e6 0 46%, #2a78b8 46% 100%); display: flex; align-items: flex-end; justify-content: center; pointer-events: auto; z-index: 20; overflow: hidden; }
-.voyage-boat { position: absolute; top: 34%; left: 8%; font-size: clamp(40px, 12vh, 80px); transform: translateX(-50%); animation: boatbob 1.4s ease-in-out infinite alternate; filter: drop-shadow(0 4px 0 rgba(0,0,0,.25)); }
-@keyframes boatbob { from { transform: translate(-50%, 0) rotate(-3deg); } to { transform: translate(-50%, 6px) rotate(3deg); } }
-.voyage-panel { margin-bottom: calc(var(--safe-b) + 18px); background: rgba(8, 20, 40, .82); border: 2px solid rgba(255,255,255,.25); border-radius: 16px; padding: 12px 22px 14px; text-align: center; min-width: min(70vw, 420px); }
-.voyage-panel h2 { margin: 0 0 4px; font-size: 22px; }
-.voyage-panel p { margin: 4px 0; }
-.vbar { height: 14px; border-radius: 8px; background: #0a1220; border: 1px solid rgba(255,255,255,.25); overflow: hidden; margin: 8px 0; }
+/* sailing home: sky, drifting clouds, a shore that grows, parallax waves and the boat riding them (heavier = lower and slower) */
+.voyage { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: auto; background: linear-gradient(#5aa6e6 0 50%, #2a78b8 50%, #14508e 100%); --p: 0; --sink: 0vh; --wk: 1; image-rendering: pixelated; animation: tankin .5s ease-out both; }
+.v-sky { position: absolute; left: 0; right: 0; top: 0; height: 52%; background: url('../assets/harbour/harbour-sky.png') center / 100% 100% no-repeat; }
+.v-clouds { position: absolute; left: 0; top: 0; width: 200%; height: 48%; background-repeat: repeat-x; background-size: 50% 100%; }
+.v-clouds.far { background-image: url('../assets/harbour/harbour-clouds-far.png'); animation: titledrift 150s linear infinite; }
+.v-clouds.near { background-image: url('../assets/harbour/harbour-clouds-near.png'); animation: titledrift 85s linear infinite; }
+.v-shore { position: absolute; right: -2%; bottom: 49%; width: 30vw; transform-origin: right bottom; transform: scale(calc(.45 + var(--p) * .75)); opacity: calc(.45 + var(--p) * .55); image-rendering: pixelated; }
+.v-wave { position: absolute; left: 0; width: 200%; aspect-ratio: 800 / 56; background-repeat: repeat-x; background-size: 50% 100%; }
+.v-wave.w1 { top: 44%; background-image: url('../assets/harbour/voyage-waves-1.png'); animation: titledrift calc(60s * var(--wk)) linear infinite; }
+.v-wave.w2 { top: 50%; background-image: url('../assets/harbour/voyage-waves-2.png'); animation: titledrift calc(34s * var(--wk)) linear infinite; }
+.v-wave.w3 { top: 64%; background-image: url('../assets/harbour/voyage-waves-3.png'); animation: titledrift calc(19s * var(--wk)) linear infinite; z-index: 2; }
+.v-boatwrap { position: absolute; left: calc(12% + var(--p) * 30%); top: calc(25% + var(--sink)); width: 29vw; animation: boatbob calc(1.5s * var(--wk)) ease-in-out infinite alternate; }
+.v-boat { display: block; width: 100%; image-rendering: pixelated; }
+.v-wake { position: absolute; right: 94%; bottom: 8%; width: 40%; height: 9%; background: repeating-linear-gradient(90deg, rgba(240, 252, 255, .9) 0 8px, transparent 8px 22px); animation: wake calc(.6s * var(--wk)) linear infinite; opacity: .85; }
+@keyframes wake { from { background-position: 0 0; } to { background-position: -22px 0; } }
+@keyframes boatbob { from { transform: translateY(-.6vh) rotate(-1.6deg); } to { transform: translateY(.9vh) rotate(1.8deg); } }
+.voyage-panel { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 14px); transform: translateX(-50%); z-index: 3; background: rgba(8, 20, 40, .82); border: 2px solid rgba(255,255,255,.25); border-radius: 16px; padding: 10px 22px 12px; text-align: center; min-width: min(70vw, 420px); }
+.voyage-panel h2 { margin: 0 0 2px; font-size: 20px; }
+.voyage-panel p { margin: 3px 0; font-size: 13px; }
+.voyage-panel .small { font-size: 11px; }
+.vbar { height: 12px; border-radius: 8px; background: #0a1220; border: 1px solid rgba(255,255,255,.25); overflow: hidden; margin: 6px 0; }
 .vbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f8ae6, #6fd0ff); }
-@media (prefers-reduced-motion: reduce) { .voyage-boat, .deckfish { animation: none; } }
+.courier-fly { position: absolute; top: calc(var(--safe-t) + 64px); left: -22vw; width: 14vw; z-index: 30; pointer-events: none; image-rendering: pixelated; animation: courierfly 1.9s linear forwards; }
+@keyframes courierfly { from { transform: translateX(0); } to { transform: translateX(130vw); } }
+@media (prefers-reduced-motion: reduce) { .v-clouds, .v-wave, .v-boatwrap, .v-wake, .deckfish, .courier-fly { animation: none; } }

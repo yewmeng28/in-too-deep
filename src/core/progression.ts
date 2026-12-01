@@ -1,7 +1,7 @@
 import { autoPlace, fits, footprint, repack, shapeFor, type Cell } from './hull';
 import { homeTravelSeconds } from './voyage';
 import { MAX_TANK, describeFish, TIPS_CAP_MIN, tankCheck, tankOf, tipsPerMinute, type TankCheck, type TankLevel } from './aquarium';
-import { clampLevel, nextCost, perksFor, techniqueById, TECHNIQUES, type Perks, type TechniqueId, type TechniqueLevels } from './research';
+import { clampLevel, courierPayout, nextCost, perksFor, techniqueById, TECHNIQUES, type Perks, type TechniqueId, type TechniqueLevels } from './research';
 import { SPECIES } from './fishData';
 import type { CatchResult } from './fishingTypes';
 import type { LocationDef } from './locations';
@@ -478,8 +478,8 @@ export class Progress {
     return had;
   }
 
-  /** Sell one fish (from the hull, or the one on deck) now. Returns the coins. */
-  sellItem(id: string): number {
+  /** Sell one fish (from the hull, or the one on deck) now, for `fraction` of its value (1 = full price). Returns the coins. */
+  sellItem(id: string, fraction = 1): number {
     let item: HoldItem | undefined;
     const idx = this.data.hold.findIndex((h) => h.id === id);
     if (idx >= 0) item = this.data.hold.splice(idx, 1)[0];
@@ -488,9 +488,31 @@ export class Progress {
       this.pendingFish = null;
     }
     if (!item) return 0;
-    this.data.coins += item.value;
+    const paid = Math.max(1, Math.round(item.value * fraction));
+    this.data.coins += paid;
     this.save();
-    return item.value;
+    return paid;
+  }
+
+  /** the courier service level from research (0 = none) */
+  get courierLevel(): number {
+    return this.perks.courier;
+  }
+
+  /**
+   * Send a fish home by courier, from the sea: to the aquarium (courier I), or to the market for 70% / 90% of its value (courier II / III).
+   * In the harbour you do not need it - the hull screen works directly.
+   */
+  courierSend(id: string, dest: 'tank' | 'market'): { ok: true; coins?: number } | { ok: false; reason: string } {
+    const lv = this.courierLevel;
+    if (dest === 'tank') {
+      if (lv < 1) return { ok: false, reason: 'Research the Courier to send fish home from the sea.' };
+      const r = this.keepInTank(id);
+      return r.ok ? { ok: true } : r;
+    }
+    if (lv < 2) return { ok: false, reason: 'The courier only sells fish once you have researched Courier II.' };
+    const coins = this.sellItem(id, courierPayout(lv));
+    return coins > 0 ? { ok: true, coins } : { ok: false, reason: 'That fish is not aboard.' };
   }
 
   /** Tidy the hull: re-pack everything (including the fish on deck) as tightly as possible. Returns false, changing nothing, if it cannot all fit. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatchResult } from '../src/core/fishingTypes';
 import { getLocation, pickCatch } from '../src/core/locations';
 import { effectiveGear, gearStats, Progress } from '../src/core/progression';
-import { effectText, MAX_TECHNIQUE_LEVEL, NO_PERKS, perksFor, researchPointsFor, TECHNIQUES } from '../src/core/research';
+import { courierPayout, effectText, MAX_TECHNIQUE_LEVEL, NO_PERKS, perksFor, researchPointsFor, TECHNIQUES } from '../src/core/research';
 import { seededRng } from '../src/core/rng';
 
 const store = () => {
@@ -47,6 +47,8 @@ describe('techniques', () => {
     expect(p.sellValue).toBeGreaterThan(1);
     expect(p.aberrantChance).toBeGreaterThan(1);
     expect(perksFor({ tailwind: 3 }).voyage).toBeLessThan(1);
+    expect(perksFor({ courier: 2 }).courier).toBe(2);
+    expect(perksFor({}).courier).toBe(0);
     expect(perksFor({}).voyage).toBe(1);
     expect(perksFor({ quickEyes: 1 }).hookWindow).toBeLessThan(perksFor({ quickEyes: 2 }).hookWindow);
     expect(perksFor({ quickEyes: 99 }).hookWindow).toBe(perksFor({ quickEyes: 3 }).hookWindow);
@@ -104,5 +106,64 @@ describe('research in the fishing session', () => {
       return n / 4000;
     };
     expect(rate(1.6)).toBeGreaterThan(rate(1));
+  });
+});
+
+describe('the courier (send fish home from the sea)', () => {
+  const sea = (p: Progress) => p.recordCatch(fish({ tier: 3, weightKg: 3 }));
+
+  it('does nothing without the research, and pays more as it is upgraded', () => {
+    const p = new Progress(store());
+    const f = sea(p);
+    expect(p.courierSend(f.id, 'tank')).toMatchObject({ ok: false });
+    expect(p.courierSend(f.id, 'market')).toMatchObject({ ok: false });
+    expect(courierPayout(0)).toBe(0);
+    expect(courierPayout(1)).toBe(0);
+    expect(courierPayout(2)).toBeCloseTo(0.7);
+    expect(courierPayout(3)).toBeCloseTo(0.9);
+  });
+
+  it('level 1 sends a fish to the aquarium; the hull is freed and the tank gets it', () => {
+    const p = new Progress(store());
+    p.addResearch(40);
+    expect(p.buyTechnique('courier')).toBe(true);
+    expect(p.courierLevel).toBe(1);
+    const f = sea(p);
+    const used = p.usedCells;
+    expect(p.courierSend(f.id, 'tank')).toEqual({ ok: true });
+    expect(p.tank.some((x) => x.id === f.id)).toBe(true);
+    expect(p.usedCells).toBe(used - f.cells.length);
+    const g = sea(p);
+    expect(p.courierSend(g.id, 'market')).toMatchObject({ ok: false }); // selling needs level 2
+  });
+
+  it('level 2 sells at 70% and level 3 at 90% of the value; a fish on deck can be sent too', () => {
+    for (const [lv, frac] of [[2, 0.7], [3, 0.9]] as const) {
+      const p = new Progress(store());
+      p.addResearch(1000);
+      for (let i = 0; i < lv; i++) p.buyTechnique('courier');
+      expect(p.courierLevel).toBe(lv);
+      const f = sea(p);
+      const before = p.coins;
+      const r = p.courierSend(f.id, 'market');
+      expect(r).toMatchObject({ ok: true });
+      expect(p.coins - before).toBe(Math.max(1, Math.round(f.value * frac)));
+      expect(p.coins - before).toBeLessThan(f.value);
+      expect(p.courierSend(f.id, 'market')).toMatchObject({ ok: false }); // already gone
+    }
+    const p = new Progress(store());
+    p.addResearch(1000);
+    for (let i = 0; i < 3; i++) p.buyTechnique('courier');
+    for (let i = 0; i < p.holdCapacity; i++) p.recordCatch(fish({ weightKg: 0.1 }));
+    const deck = p.recordCatch(fish({ weightKg: 0.1 }));
+    expect(p.pending?.id).toBe(deck.id);
+    expect(p.courierSend(deck.id, 'market')).toMatchObject({ ok: true });
+    expect(p.pending).toBeNull();
+  });
+
+  it('selling in person (the harbour) is at full price', () => {
+    const p = new Progress(store());
+    const f = sea(p);
+    expect(p.sellItem(f.id)).toBe(f.value);
   });
 });

@@ -8,6 +8,7 @@ import { CalibrationUI } from './CalibrationUI';
 import { aberrantSpriteUrl, fishAnimUrl, gillAnchor, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
 import { describeFish, swimLane, tipsBreakdown, tipsPerMinute, TIPS_CAP_MIN } from '../core/aquarium';
+import { courierPayout } from '../core/research';
 import { bounds, fits, occupied, rotate } from '../core/hull';
 import { BOATS, GEAR, HOLDS, requirementText, type HoldItem } from '../core/progression';
 import { effectText, nextCost, TECHNIQUES } from '../core/research';
@@ -137,7 +138,8 @@ export class FishingUI {
           <button class="btn primary big" data-id="again">FISH AGAIN</button>
           <div class="row tight res-actions">
             <button class="btn" data-id="resInfo">📖 INFO</button>
-            <button class="btn" data-id="resKeep">🐠 KEEP IN TANK</button>
+            <button class="btn" data-id="resKeep">📦 TO AQUARIUM</button>
+            <button class="btn" data-id="resSell">📦 SELL</button>
             <button class="btn" data-id="resHull">🎒 HULL</button>
             <button class="btn" data-id="resHarbour">⚓ HARBOUR</button>
           </div>
@@ -254,7 +256,14 @@ export class FishingUI {
       </div>
 
       <div class="voyage hidden" data-id="voyageOv">
-        <div class="voyage-boat" data-id="voyageBoat">⛵</div>
+        <div class="v-sky"></div>
+        <div class="v-clouds far"></div>
+        <div class="v-clouds near"></div>
+        <img class="v-shore" src="${harbourAsset('voyage-shore.png')}" alt="" />
+        <div class="v-wave w1"></div>
+        <div class="v-wave w2"></div>
+        <div class="v-boatwrap" data-id="voyageBoat"><img class="v-boat" src="${harbourAsset('voyage-boat.png')}" alt="" /><div class="v-wake"></div></div>
+        <div class="v-wave w3"></div>
         <div class="voyage-panel">
           <h2>Sailing home…</h2>
           <p data-id="voyageText"></p>
@@ -373,18 +382,26 @@ export class FishingUI {
     click('hullSell', () => {
       const sel = this.hullSelected();
       if (!sel) return;
-      const v = app.progress.sellItem(sel.id);
-      app.audio.play('hookPerfect');
-      this.toast(`Sold the ${sel.name} for ${v} coins.`, 2200);
+      if (app.mode === 'harbour') {
+        const v = app.progress.sellItem(sel.id);
+        app.audio.play('hookPerfect');
+        this.toast(`Sold the ${sel.name} for ${v} coins.`, 2200);
+      } else {
+        const r = app.courierSend(sel.id, 'market');
+        if (!r.ok) return void this.toast(r.reason, 3000);
+        this.toast(`The courier sold the ${sel.name} for ${r.coins} coins.`, 2600);
+        this.courierFly();
+      }
       this.hullSel = null;
       this.afterHullChange();
     });
     click('hullKeep', () => {
       const sel = this.hullSelected();
       if (!sel) return;
-      const r = app.moveToTank(sel.id);
+      const r = app.mode === 'harbour' ? app.moveToTank(sel.id) : app.courierSend(sel.id, 'tank');
       if (r.ok) {
-        this.toast(`The ${sel.name} joins your aquarium! 🐠`, 2400);
+        this.toast(app.mode === 'harbour' ? `The ${sel.name} joins your aquarium! 🐠` : `The courier takes the ${sel.name} to your aquarium! 🐠`, 2400);
+        if (app.mode !== 'harbour') this.courierFly();
         this.hullSel = null;
       } else this.toast(r.reason, 3200);
       this.afterHullChange();
@@ -454,9 +471,22 @@ export class FishingUI {
     });
     click('resKeep', () => {
       const r = app.keepLastCatch();
-      if (r.ok) this.toast('Added to your aquarium! 🐠', 2200);
-      else this.toast(r.reason, 3200);
+      if (r.ok) {
+        this.toast('The courier takes it to your aquarium! 🐠', 2400);
+        this.courierFly();
+      } else this.toast(r.reason, 3200);
       this.last = {};
+    });
+    click('resSell', () => {
+      const item = app.lastCatchItem;
+      if (!item) return;
+      const r = app.courierSend(item.id, 'market');
+      if (r.ok) {
+        app.lastCatchSold = true;
+        this.toast(`The courier sold it at the market for ${r.coins} coins.`, 2600);
+        this.courierFly();
+      } else this.toast(r.reason, 3200);
+      this.afterHullChange();
     });
     click('tankBuy', () => {
       if (app.buyTank()) this.toast(`Bought the ${app.progress.tankSpec.name}!`, 2800);
@@ -812,13 +842,20 @@ export class FishingUI {
       this.cls('resHull', 'hidden', st !== 'CAUGHT');
       $(this.el, 'resHull').classList.toggle('good', st === 'CAUGHT' && this.app.lastCatchOnDeck());
       this.cls('resInfo', 'hidden', st !== 'CAUGHT');
-      this.cls('resKeep', 'hidden', st !== 'CAUGHT');
+      // the courier (research) sends fish home from the sea; without it, fish stay in the hull until you sail home
+      const courier = this.app.progress.courierLevel;
+      this.cls('resKeep', 'hidden', st !== 'CAUGHT' || courier < 1);
+      this.cls('resSell', 'hidden', st !== 'CAUGHT' || courier < 2);
       if (st === 'CAUGHT') {
         const k = this.app.canKeepLastCatch();
+        const gone = this.app.lastCatchTanked || this.app.lastCatchSold;
         ($(this.el, 'resKeep') as HTMLButtonElement).disabled = !s.resultReady || !k.ok;
-        $(this.el, 'resKeep').textContent = this.app.lastCatchTanked ? '🐠 IN YOUR TANK ✓' : '🐠 KEEP IN TANK';
+        ($(this.el, 'resSell') as HTMLButtonElement).disabled = !s.resultReady || gone || !this.app.lastCatchItem;
+        $(this.el, 'resKeep').textContent = this.app.lastCatchTanked ? '🐠 IN YOUR TANK ✓' : '📦 TO AQUARIUM';
+        const pay = Math.round((this.app.lastCatchItem?.value ?? 0) * courierPayout(courier));
+        $(this.el, 'resSell').innerHTML = this.app.lastCatchSold ? '💰 SOLD ✓' : `📦 SELL · ${pay} ${COIN}`;
         const note = $(this.el, 'resNote');
-        const text = this.app.lastCatchOnDeck() ? 'No room in the hull! Open HULL to rearrange, or keep or sell it.' : this.app.lastCatchTanked || k.ok ? '' : k.reason;
+        const text = this.app.lastCatchOnDeck() ? 'No room in the hull! Open HULL to make space.' : '';
         if (note.textContent !== text) note.textContent = text;
       }
     }
@@ -1210,26 +1247,52 @@ export class FishingUI {
     const info = $(this.el, 'hullInfo');
     info.innerHTML = sel
       ? `<b>${sel.name}</b>${sel.aberrant ? ' <em>aberrant</em>' : ''}<span>${sel.weightKg.toFixed(2)} kg · ${sel.cells.length} slot${sel.cells.length === 1 ? '' : 's'} · worth ${sel.value} ${COIN}</span><span class="small">${this.hullSel === 'deck' ? 'Tap a free spot to stow it.' : 'Tap a free spot to move it, or the fish again to put it down.'}</span>`
-      : `<span>Tap a fish to pick it up, then tap a free spot to put it down. TURN rotates it. Heavy cargo makes the sail home slower (${p.voyageSeconds > 0 ? `${p.voyageSeconds.toFixed(1)} s now` : 'no wait now'}).</span>`;
+      : `<span>Tap a fish to pick it up, then tap a free spot to put it down. TURN rotates it. Heavy cargo makes the sail home slower (${p.voyageSeconds > 0 ? `${p.voyageSeconds.toFixed(1)} s now` : 'no wait now'}).${this.app.mode !== 'harbour' && p.courierLevel < 1 ? ' Sail home to sell fish or add them to your aquarium – or research the Courier to do it from the sea.' : ''}</span>`;
     ($(this.el, 'hullRotate') as HTMLButtonElement).disabled = !sel;
+    // at the harbour you sell and keep directly; at sea only the courier (research) can do it, so the buttons are hidden until you have it
+    const atSea = this.app.mode !== 'harbour';
+    const cl = p.courierLevel;
+    this.cls('hullSell', 'hidden', atSea && cl < 2);
+    this.cls('hullKeep', 'hidden', atSea && cl < 1);
+    $(this.el, 'hullSell').innerHTML = atSea ? `📦 SELL${sel ? ` · ${Math.round(sel.value * courierPayout(cl))} ${COIN}` : ''}` : `SELL${sel ? ` · ${sel.value} ${COIN}` : ''}`;
+    $(this.el, 'hullKeep').textContent = atSea ? '📦 TO AQUARIUM' : '🐠 TANK';
     ($(this.el, 'hullSell') as HTMLButtonElement).disabled = !sel;
     ($(this.el, 'hullKeep') as HTMLButtonElement).disabled = !sel || !p.tankAccepts(sel).ok;
     ($(this.el, 'hullDrop') as HTMLButtonElement).disabled = this.hullSel !== 'deck';
     ($(this.el, 'hullPack') as HTMLButtonElement).disabled = p.hold.length === 0 && !pend;
   }
 
+  /** A small boat crossing the top of the screen: the courier setting off with a fish. */
+  private courierFly(): void {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const img = document.createElement('img');
+    img.className = 'courier-fly';
+    img.src = harbourAsset('voyage-boat.png');
+    img.alt = '';
+    img.addEventListener('animationend', () => img.remove());
+    this.el.appendChild(img);
+  }
+
   /** The sail home: a short voyage whose length depends on the cargo. TURN BACK stays at the fishing spot. */
   startVoyage(secs: number, kg: number, done: () => void): void {
-    $(this.el, 'voyageText').textContent = `Cargo ${kg.toFixed(1)} kg · about ${secs.toFixed(1)} s`;
+    const ov = $(this.el, 'voyageOv');
+    // a heavy load: the boat sits lower, the waves slide past more slowly
+    const load = Math.min(1, kg / 300);
+    ov.style.setProperty('--p', '0');
+    ov.style.setProperty('--sink', `${(load * 2.2).toFixed(2)}vh`);
+    ov.style.setProperty('--wk', `${(1 + load * 0.9).toFixed(2)}`);
+    const text = $(this.el, 'voyageText');
+    const label = (left: number): string => `Cargo ${kg.toFixed(1)} kg · ${left.toFixed(1)} s left`;
+    text.textContent = label(secs);
     this.openOv('voyageOv');
     const t0 = performance.now();
     const bar = $(this.el, 'voyageBar');
-    const boat = $(this.el, 'voyageBoat');
     const tick = (): void => {
       if (!this.openSet.has('voyageOv')) return; // turned back
       const f = Math.min(1, (performance.now() - t0) / (secs * 1000));
       bar.style.width = `${(f * 100).toFixed(1)}%`;
-      boat.style.left = `${(8 + f * 80).toFixed(1)}%`;
+      ov.style.setProperty('--p', f.toFixed(3));
+      text.textContent = label(Math.max(0, secs * (1 - f)));
       if (f >= 1) {
         this.closeOv('voyageOv');
         done();

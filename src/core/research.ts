@@ -3,7 +3,7 @@
  * something the fishing loop already has (hook window, line strain, bite delay, reel speed, sale price, aberration chance, stamina).
  * Pure data + maths; Progress stores the levels, the app turns them into Perks for the fishing session.
  */
-export type TechniqueId = 'quickEyes' | 'calmLine' | 'patience' | 'strongArms' | 'fishmonger' | 'oddity' | 'tireless' | 'tailwind';
+export type TechniqueId = 'quickEyes' | 'calmLine' | 'patience' | 'strongArms' | 'fishmonger' | 'oddity' | 'tireless' | 'tailwind' | 'courier';
 
 export interface Technique {
   id: TechniqueId;
@@ -25,6 +25,7 @@ export const TECHNIQUES: readonly Technique[] = [
   { id: 'tireless', name: 'Tired Fish', icon: '🐟', blurb: 'Fish run out of stamina sooner.', costs: [30, 80, 160], step: 0.08 },
   { id: 'fishmonger', name: 'Fishmonger', icon: '⚖️', blurb: 'Every fish sells for more.', costs: [30, 80, 160], step: 0.05 },
   { id: 'tailwind', name: 'Tailwind', icon: '💨', blurb: 'The sail home with a heavy catch takes less time.', costs: [30, 80, 160], step: 0.1 },
+  { id: 'courier', name: 'Courier', icon: '📦', blurb: 'A courier boat takes fish home for you: to the aquarium, then to the market.', costs: [40, 120, 250], step: 0 },
   { id: 'oddity', name: 'Oddity Lure', icon: '☠', blurb: 'Aberrant sub-species turn up more often.', costs: [30, 80, 160], step: 0.2 },
 ];
 export const MAX_TECHNIQUE_LEVEL = 3;
@@ -42,8 +43,13 @@ export interface Perks {
   aberrantChance: number;
   /** multiplier on the time it takes to sail home with a catch */
   voyage: number;
+  /** courier service level 0..3: 1 = fish can be sent to the aquarium from the sea, 2 = sold at the market for 70%, 3 = 90% */
+  courier: number;
 }
-export const NO_PERKS: Perks = { hookWindow: 1, lineStrain: 1, biteDelay: 1, reelSpeed: 1, staminaDrain: 1, sellValue: 1, aberrantChance: 1, voyage: 1 };
+export const NO_PERKS: Perks = { hookWindow: 1, lineStrain: 1, biteDelay: 1, reelSpeed: 1, staminaDrain: 1, sellValue: 1, aberrantChance: 1, voyage: 1, courier: 0 };
+
+/** What the courier pays, as a fraction of a fish's value, when it sells one at the market for you (0 = it cannot sell yet). */
+export const courierPayout = (level: number): number => (level >= 3 ? 0.9 : level === 2 ? 0.7 : 0);
 
 export const techniqueById = (id: string): Technique | undefined => TECHNIQUES.find((t) => t.id === id);
 
@@ -65,6 +71,7 @@ export function perksFor(levels: TechniqueLevels): Perks {
     sellValue: 1 + step('fishmonger') * L('fishmonger'),
     aberrantChance: 1 + step('oddity') * L('oddity'),
     voyage: 1 - step('tailwind') * L('tailwind'),
+    courier: L('courier'),
   };
 }
 
@@ -86,6 +93,7 @@ export function effectText(t: Technique, level: number): string {
     case 'fishmonger': return `+${pct}% sale price`;
     case 'oddity': return `+${pct}% aberration chance`;
     case 'tailwind': return `−${pct}% sailing time home`;
+    case 'courier': return level >= 3 ? 'Delivers to the aquarium; sells at 90%' : level === 2 ? 'Delivers to the aquarium; sells at 70%' : 'Delivers fish to your aquarium';
   }
 }
 

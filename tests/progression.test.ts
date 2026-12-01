@@ -157,13 +157,17 @@ describe('Progress', () => {
     expect(b.coins).toBe(a.coins);
   });
 
-  it('a hold fuller than today\'s capacity (an older save) is never trimmed on load', () => {
+  it('an older save with more fish than the hull grid holds loses no value: what does not fit is sold on load', () => {
     const st = store();
     const item = { name: 'x', weightKg: 1, value: 10, aberrant: false, spriteKey: 'fish-tilapia' };
     st.setItem('itd.progress.v1', JSON.stringify({ coins: 5, gearLevel: 1, totalCaught: 700, hold: Array.from({ length: 700 }, () => item) }));
     const b = new Progress(st);
-    expect(b.hold.length).toBe(700);
-    expect(b.holdValue).toBe(7000);
+    expect(b.hold.length).toBeGreaterThan(0);
+    expect(b.hold.length).toBeLessThan(700);
+    expect(b.usedCells).toBeLessThanOrEqual(b.holdCapacity);
+    expect(b.holdValue + b.coins).toBe(7005); // the hold and the coins together are what they were
+    expect(b.legacySold?.count).toBe(700 - b.hold.length);
+    expect(b.legacySold?.coins).toBe(b.coins - 5);
   });
 
   it('survives corrupt, hostile or unavailable storage', () => {
@@ -396,7 +400,7 @@ describe('boat and hold', () => {
   it('start at the first tier; buying needs the coins and stops at the top', () => {
     const p = new Progress(store());
     expect(p.boat.name).toBe('Rowboat');
-    expect(p.holdSpec.name).toBe('Bucket');
+    expect(p.holdSpec.name).toBe('Cramped Hull');
     expect(p.buyNextBoat()).toBe(false);
     p.grant(BOATS.slice(1).reduce((a, b) => a + b.cost, 0));
     while (p.buyNextBoat()) {
@@ -407,13 +411,15 @@ describe('boat and hold', () => {
     expect(p.coins).toBe(0);
   });
 
-  it('the hold only takes its capacity; extra fish are let go but still count as caught', () => {
+  it('the hull grid only takes what fits; a fish with no room waits on deck but still counts as caught', () => {
     const p = new Progress(store());
     const cap = p.holdCapacity;
-    for (let i = 0; i < cap; i++) expect(p.recordCatch(fish()).kept).toBe(true);
+    for (let i = 0; i < cap; i++) expect(p.recordCatch(fish({ weightKg: 0.1 })).kept).toBe(true); // one cell each
     expect(p.holdFull).toBe(true);
-    const extra = p.recordCatch(fish());
+    expect(p.usedCells).toBe(cap);
+    const extra = p.recordCatch(fish({ weightKg: 0.1 }));
     expect(extra.kept).toBe(false);
+    expect(p.pending?.id).toBe(extra.id);
     expect(p.hold.length).toBe(cap);
     expect(p.totalCaught).toBe(cap + 1);
     p.sellAll();

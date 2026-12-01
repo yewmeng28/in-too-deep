@@ -1,4 +1,6 @@
-import { MAX_TANK, TIPS_CAP_MIN, tankCheck, tankOf, tipsPerMinute, type TankCheck, type TankLevel } from './aquarium';
+import { autoPlace, fits, footprint, repack, shapeFor, type Cell } from './hull';
+import { homeTravelSeconds } from './voyage';
+import { MAX_TANK, describeFish, TIPS_CAP_MIN, tankCheck, tankOf, tipsPerMinute, type TankCheck, type TankLevel } from './aquarium';
 import { clampLevel, nextCost, perksFor, techniqueById, TECHNIQUES, type Perks, type TechniqueId, type TechniqueLevels } from './research';
 import { SPECIES } from './fishData';
 import type { CatchResult } from './fishingTypes';
@@ -57,14 +59,16 @@ export interface BoatLevel {
   level: number;
   name: string;
   cost: number;
+  /** how fast it sails home (1 = rowboat): the time with a heavy catch is divided by this */
+  speed: number;
   blurb: string;
 }
 /** The boat gates the far locations: the late game needs the right hull as well as the fish. */
 export const BOATS: readonly BoatLevel[] = [
-  { level: 1, name: 'Rowboat', cost: 0, blurb: 'Two oars and plenty of optimism. Fine for the nearby waters.' },
-  { level: 2, name: 'Skiff', cost: 1500, blurb: 'A small outboard that can cross to the cold fjord and the lantern lagoon.' },
-  { level: 3, name: 'Trawler', cost: 8000, blurb: 'A deep-water hull with a winch. Reaches the trench and the caldera.' },
-  { level: 4, name: 'Deep Cruiser', cost: 30000, blurb: 'Pressure-rated and gold-trimmed: the only way down to Atlantis.' },
+  { level: 1, name: 'Rowboat', cost: 0, speed: 1, blurb: 'Two oars and plenty of optimism. Fine for the nearby waters.' },
+  { level: 2, name: 'Skiff', cost: 1500, speed: 1.3, blurb: 'A small outboard that can cross to the cold fjord and the lantern lagoon.' },
+  { level: 3, name: 'Trawler', cost: 8000, speed: 1.7, blurb: 'A deep-water hull with a winch. Reaches the trench and the caldera.' },
+  { level: 4, name: 'Deep Cruiser', cost: 30000, speed: 2.2, blurb: 'Pressure-rated and gold-trimmed: the only way down to Atlantis.' },
 ];
 export const MAX_BOAT = BOATS.length;
 export const boatOf = (level: number): BoatLevel => BOATS[Math.min(MAX_BOAT, Math.max(1, Math.round(level))) - 1];
@@ -72,16 +76,15 @@ export const boatOf = (level: number): BoatLevel => BOATS[Math.min(MAX_BOAT, Mat
 export interface HoldLevel {
   level: number;
   name: string;
-  /** how many fish the hold takes before the next catch has to be let go */
+  /** the hull's storage grid: fish are fitted into it like pieces (see core/hull.ts) */
+  cols: number;
+  rows: number;
+  /** cells in the grid */
   capacity: number;
   cost: number;
 }
-export const HOLDS: readonly HoldLevel[] = [
-  { level: 1, name: 'Bucket', capacity: 12, cost: 0 },
-  { level: 2, name: 'Ice Box', capacity: 20, cost: 150 },
-  { level: 3, name: 'Cooler Hold', capacity: 32, cost: 700 },
-  { level: 4, name: 'Refrigerated Hold', capacity: 50, cost: 3000 },
-];
+const hold = (level: number, name: string, cols: number, rows: number, cost: number): HoldLevel => ({ level, name, cols, rows, capacity: cols * rows, cost });
+export const HOLDS: readonly HoldLevel[] = [hold(1, 'Cramped Hull', 6, 3, 0), hold(2, 'Roomy Hull', 7, 4, 150), hold(3, 'Cargo Hull', 8, 5, 700), hold(4, 'Freighter Hull', 9, 6, 3000)];
 export const MAX_HOLD_LEVEL = HOLDS.length;
 export const holdOf = (level: number): HoldLevel => HOLDS[Math.min(MAX_HOLD_LEVEL, Math.max(1, Math.round(level))) - 1];
 
@@ -118,6 +121,11 @@ export interface HoldItem {
   value: number;
   aberrant: boolean;
   spriteKey: string;
+  /** the fish's footprint in the hull grid (a polyomino), and where it sits (x, y = -1 when not placed) and how it is turned */
+  cells: Cell[];
+  x: number;
+  y: number;
+  rot: number;
 }
 
 interface ProgressData {
@@ -141,6 +149,14 @@ let idCounter = 0;
 /** a short unique id for a fish (random + a counter, so two in the same millisecond differ) */
 const newFishId = (): string => `${Math.random().toString(36).slice(2, 8)}${(idCounter++).toString(36)}`;
 
+/** A footprint from a save, or - for older saves and bad data - the one the fish's weight and species give. */
+function parseCells(raw: unknown, spriteKey: string, weightKg: number): Cell[] {
+  if (Array.isArray(raw) && raw.length >= 1 && raw.length <= 12 && raw.every((c) => Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]) && c[0] >= 0 && c[1] >= 0 && c[0] < 6 && c[1] < 6)) {
+    return (raw as number[][]).map((c) => [c[0], c[1]] as Cell);
+  }
+  return shapeFor(describeFish(spriteKey)?.speciesId ?? 'x', weightKg);
+}
+
 /** Validate a stored fish: keep only well-formed ones, give any without an id one. */
 function parseFish(list: unknown, limit: number): HoldItem[] {
   if (!Array.isArray(list)) return [];
@@ -151,13 +167,26 @@ function parseFish(list: unknown, limit: number): HoldItem[] {
     let id = typeof h.id === 'string' && h.id && !seen.has(h.id) ? h.id : newFishId();
     while (seen.has(id)) id = newFishId();
     seen.add(id);
-    out.push({ id, name: String(h.name ?? '?'), weightKg: Number(h.weightKg) || 0, value: Math.max(0, Math.floor(h.value)), aberrant: !!h.aberrant, spriteKey: h.spriteKey });
+    const weightKg = Number(h.weightKg) || 0;
+    const rot = Number.isInteger(h.rot) ? (((h.rot as number) % 4) + 4) % 4 : 0;
+    out.push({
+      id,
+      name: String(h.name ?? '?'),
+      weightKg,
+      value: Math.max(0, Math.floor(h.value)),
+      aberrant: !!h.aberrant,
+      spriteKey: h.spriteKey,
+      cells: parseCells(h.cells, h.spriteKey, weightKg),
+      x: Number.isInteger(h.x) ? (h.x as number) : -1,
+      y: Number.isInteger(h.y) ? (h.y as number) : -1,
+      rot,
+    });
     if (out.length >= limit) break;
   }
   return out;
 }
 
-/** What recordCatch did with a landed fish. */
+/** What recordCatch did with a landed fish: its stored form, and whether it found a place in the hull (kept) or is waiting on deck. */
 export type CatchRecord = HoldItem & { kept: boolean };
 
 const KEY = 'itd.progress.v1';
@@ -178,6 +207,9 @@ export interface UnlockStatus {
 }
 
 export class Progress {
+  private pendingFish: HoldItem | null = null;
+  /** set on load if an older, un-gridded hold did not all fit the new hull: the extras were sold at once */
+  legacySold: { count: number; coins: number } | null = null;
   private data: ProgressData = { coins: 0, gearLevel: 1, boatLevel: 1, holdLevel: 1, totalCaught: 0, hold: [], researchPoints: 0, techniques: {}, tankLevel: 1, tank: [], tankBank: 0, tankStamp: 0 };
   /** dev switch (?unlockall): everything is open */
   unlockAll = false;
@@ -203,6 +235,7 @@ export class Progress {
           tankStamp: Number.isFinite(Number(d.tankStamp)) ? Math.max(0, Number(d.tankStamp)) : 0,
         };
         if (this.data.tank.length > 0 && this.data.tankStamp <= 0) this.data.tankStamp = Date.now(); // a tank from before tips existed starts earning now
+        this.fitHold();
         for (const t of TECHNIQUES) {
           const lv = clampLevel(t, (d.techniques as TechniqueLevels | undefined)?.[t.id]);
           if (lv > 0) this.data.techniques[t.id] = lv;
@@ -243,11 +276,37 @@ export class Progress {
   get nextHold(): HoldLevel | null {
     return this.data.holdLevel >= MAX_HOLD_LEVEL ? null : holdOf(this.data.holdLevel + 1);
   }
+  get holdCols(): number {
+    return this.holdSpec.cols;
+  }
+  get holdRows(): number {
+    return this.holdSpec.rows;
+  }
+  /** how many cells the hull grid has */
   get holdCapacity(): number {
     return this.holdSpec.capacity;
   }
+  get usedCells(): number {
+    return this.data.hold.reduce((a, h) => a + h.cells.length, 0);
+  }
+  get freeCells(): number {
+    return Math.max(0, this.holdCapacity - this.usedCells);
+  }
+  /** no free cell left at all */
   get holdFull(): boolean {
-    return this.data.hold.length >= this.holdCapacity;
+    return this.freeCells === 0;
+  }
+  /** kilograms of cargo in the hull: what the sail home has to carry */
+  get holdWeight(): number {
+    return this.data.hold.reduce((a, h) => a + h.weightKg, 0);
+  }
+  /** seconds the sail home takes right now (0 = at once) */
+  get voyageSeconds(): number {
+    return homeTravelSeconds(this.holdWeight, this.boat.speed, this.perks.voyage);
+  }
+  /** the fish just caught that did not fit anywhere: it waits on deck until you make room, sell it, keep it or let it go */
+  get pending(): HoldItem | null {
+    return this.pendingFish;
   }
   get tankLevel(): number {
     return this.data.tankLevel;
@@ -330,18 +389,122 @@ export class Progress {
     }
   }
 
+  /** Put every fish in the hold on the grid: keep valid placements, find spots for the rest, and sell what cannot fit (older saves had no grid). */
+  private fitHold(): void {
+    const { cols, rows } = this.holdSpec;
+    const placed: HoldItem[] = [];
+    const rest: HoldItem[] = [];
+    const taken = new Set<string>();
+    for (const h of this.data.hold) {
+      if (h.x >= 0 && h.y >= 0 && fits(cols, rows, taken, h.cells, h.x, h.y, h.rot)) {
+        for (const [cx, cy] of footprint(h.cells, h.x, h.y, h.rot)) taken.add(`${cx},${cy}`);
+        placed.push(h);
+      } else rest.push(h);
+    }
+    let soldN = 0;
+    let soldCoins = 0;
+    for (const h of rest) {
+      const spot = autoPlace(cols, rows, placed, h.cells);
+      if (spot) {
+        Object.assign(h, spot);
+        placed.push(h);
+      } else {
+        soldN++;
+        soldCoins += h.value;
+      }
+    }
+    this.data.hold = placed;
+    if (soldN > 0) {
+      this.data.coins += soldCoins;
+      this.legacySold = { count: soldN, coins: soldCoins };
+      this.save();
+    }
+  }
+
   /**
-   * A fish was landed: it always counts towards unlocks, but it only goes into the hold if there is room (otherwise it is let go
-   * and pays nothing). Returns what it is worth and whether it was kept.
+   * A fish was landed: it always counts towards unlocks. It goes into the hull at the first spot it fits (turned if need be); if there is
+   * no room it waits on deck (see `pending`) until you make room, sell it, keep it or let it go. Returns what it is worth and whether it was stowed.
    */
   recordCatch(c: CatchResult): CatchRecord {
     const value = Math.max(1, Math.round(sellValue(c) * this.perks.sellValue));
-    const item: HoldItem = { id: newFishId(), name: c.speciesName, weightKg: c.weightKg, value, aberrant: !!c.aberration, spriteKey: c.spriteKey };
+    const cells = shapeFor(c.aberration?.baseSpeciesId ?? c.speciesId, c.weightKg);
+    const item: HoldItem = { id: newFishId(), name: c.speciesName, weightKg: c.weightKg, value, aberrant: !!c.aberration, spriteKey: c.spriteKey, cells, x: -1, y: -1, rot: 0 };
     this.data.totalCaught++;
-    const kept = !this.holdFull;
-    if (kept) this.data.hold.push(item);
+    this.pendingFish = null; // an unresolved earlier catch is let go
+    const spot = autoPlace(this.holdCols, this.holdRows, this.data.hold, cells);
+    const kept = !!spot;
+    if (spot) {
+      Object.assign(item, spot);
+      this.data.hold.push(item);
+    } else this.pendingFish = item; // no room: on deck, for the player to sort out
     this.save();
     return { ...item, kept };
+  }
+
+  /** Move a fish already in the hull to a new spot / turn (the new spot must be free). */
+  moveInHull(id: string, x: number, y: number, rot: number): TankCheck {
+    const it = this.data.hold.find((h) => h.id === id);
+    if (!it) return { ok: false, reason: 'That fish is not in the hull.' };
+    const taken = new Set<string>();
+    for (const o of this.data.hold) if (o.id !== id) for (const [cx, cy] of footprint(o.cells, o.x, o.y, o.rot)) taken.add(`${cx},${cy}`);
+    if (!fits(this.holdCols, this.holdRows, taken, it.cells, x, y, rot)) return { ok: false, reason: 'It does not fit there.' };
+    it.x = x;
+    it.y = y;
+    it.rot = ((rot % 4) + 4) % 4;
+    this.save();
+    return { ok: true };
+  }
+
+  /** Put the on-deck fish into the hull at a chosen spot. */
+  placePending(x: number, y: number, rot: number): TankCheck {
+    const it = this.pendingFish;
+    if (!it) return { ok: false, reason: 'Nothing is waiting on deck.' };
+    const taken = new Set<string>();
+    for (const o of this.data.hold) for (const [cx, cy] of footprint(o.cells, o.x, o.y, o.rot)) taken.add(`${cx},${cy}`);
+    if (!fits(this.holdCols, this.holdRows, taken, it.cells, x, y, rot)) return { ok: false, reason: 'It does not fit there.' };
+    it.x = x;
+    it.y = y;
+    it.rot = ((rot % 4) + 4) % 4;
+    this.data.hold.push(it);
+    this.pendingFish = null;
+    this.save();
+    return { ok: true };
+  }
+
+  /** Let the on-deck fish go. Returns true if there was one. */
+  dropPending(): boolean {
+    const had = this.pendingFish !== null;
+    this.pendingFish = null;
+    return had;
+  }
+
+  /** Sell one fish (from the hull, or the one on deck) now. Returns the coins. */
+  sellItem(id: string): number {
+    let item: HoldItem | undefined;
+    const idx = this.data.hold.findIndex((h) => h.id === id);
+    if (idx >= 0) item = this.data.hold.splice(idx, 1)[0];
+    else if (this.pendingFish?.id === id) {
+      item = this.pendingFish;
+      this.pendingFish = null;
+    }
+    if (!item) return 0;
+    this.data.coins += item.value;
+    this.save();
+    return item.value;
+  }
+
+  /** Tidy the hull: re-pack everything (including the fish on deck) as tightly as possible. Returns false, changing nothing, if it cannot all fit. */
+  repackHull(): boolean {
+    const all = this.pendingFish ? [...this.data.hold, this.pendingFish] : [...this.data.hold];
+    const plan = repack(this.holdCols, this.holdRows, all);
+    if (!plan) return false;
+    for (const h of all) Object.assign(h, plan.get(h.id)!);
+    if (this.pendingFish) {
+      this.data.hold.push(this.pendingFish);
+      this.pendingFish = null;
+    }
+    this.save();
+    return true;
   }
 
   /** Sell everything in the hold. Returns the coins earned. */
@@ -422,13 +585,14 @@ export class Progress {
    */
   keepInTank(id: string, extra?: HoldItem, now: number = Date.now()): TankCheck {
     const idx = this.data.hold.findIndex((h) => h.id === id);
-    const item = idx >= 0 ? this.data.hold[idx] : extra && extra.id === id ? extra : undefined;
+    const item = idx >= 0 ? this.data.hold[idx] : extra && extra.id === id ? extra : this.pendingFish?.id === id ? this.pendingFish : undefined;
     if (!item) return { ok: false, reason: 'That fish is not in your hold.' };
     const check = this.tankAccepts(item);
     if (!check.ok) return check;
     this.settleTank(now);
     if (idx >= 0) this.data.hold.splice(idx, 1);
-    this.data.tank.push({ id: item.id, name: item.name, weightKg: item.weightKg, value: item.value, aberrant: item.aberrant, spriteKey: item.spriteKey });
+    if (this.pendingFish?.id === item.id) this.pendingFish = null;
+    this.data.tank.push({ id: item.id, name: item.name, weightKg: item.weightKg, value: item.value, aberrant: item.aberrant, spriteKey: item.spriteKey, cells: item.cells, x: -1, y: -1, rot: 0 });
     this.save();
     return { ok: true };
   }
@@ -437,9 +601,13 @@ export class Progress {
   returnToHold(id: string, now: number = Date.now()): TankCheck {
     const idx = this.data.tank.findIndex((h) => h.id === id);
     if (idx < 0) return { ok: false, reason: 'That fish is not in the tank.' };
-    if (this.holdFull) return { ok: false, reason: 'Your fish hold is full – sell something first.' };
+    const back = this.data.tank[idx];
+    const spot = autoPlace(this.holdCols, this.holdRows, this.data.hold, back.cells);
+    if (!spot) return { ok: false, reason: 'No room in the hull for it – rearrange or sell something first.' };
     this.settleTank(now);
-    this.data.hold.push(this.data.tank.splice(idx, 1)[0]);
+    this.data.tank.splice(idx, 1);
+    Object.assign(back, spot);
+    this.data.hold.push(back);
     this.save();
     return { ok: true };
   }

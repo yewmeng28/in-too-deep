@@ -8,7 +8,8 @@ import { CalibrationUI } from './CalibrationUI';
 import { aberrantSpriteUrl, fishAnimUrl, gillAnchor, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
 import { ABERRATIONS, aberrationKey } from '../core/aberrations';
 import { describeFish, swimLane, tipsBreakdown, tipsPerMinute, TIPS_CAP_MIN } from '../core/aquarium';
-import { BOATS, GEAR, HOLDS, requirementText } from '../core/progression';
+import { bounds, fits, occupied, rotate } from '../core/hull';
+import { BOATS, GEAR, HOLDS, requirementText, type HoldItem } from '../core/progression';
 import { effectText, nextCost, TECHNIQUES } from '../core/research';
 import { habitatsOf, LOCATIONS, rarityOf, STAGE_LABEL, type LocationDef } from '../core/locations';
 import { ALL_SPECIES, SPECIES } from '../core/fishData';
@@ -91,6 +92,7 @@ export class FishingUI {
           <span class="chip rp hidden" data-id="rpChip"></span>
           <span class="chip loc hidden" data-id="locChip"></span>
           <span class="chip" data-id="motionChip">TOUCH</span>
+          <button class="icon hidden" data-id="btnHull" aria-label="Hull storage">🎒</button>
           <button class="icon hidden" data-id="btnHarbour" aria-label="Back to harbour">⚓</button>
           <button class="icon" data-id="btnSettings" aria-label="Settings">⚙</button>
           <button class="icon" data-id="btnPause" aria-label="Pause">❚❚</button>
@@ -134,8 +136,9 @@ export class FishingUI {
           <div class="res-small" data-id="resSmall"></div>
           <button class="btn primary big" data-id="again">FISH AGAIN</button>
           <div class="row tight res-actions">
-            <button class="btn" data-id="resInfo">📖 FISH INFO</button>
+            <button class="btn" data-id="resInfo">📖 INFO</button>
             <button class="btn" data-id="resKeep">🐠 KEEP IN TANK</button>
+            <button class="btn" data-id="resHull">🎒 HULL</button>
             <button class="btn" data-id="resHarbour">⚓ HARBOUR</button>
           </div>
           <div class="res-note" data-id="resNote"></div>
@@ -145,7 +148,7 @@ export class FishingUI {
       <div class="hlabels hidden" data-id="hlabels"></div>
 
       <div class="harbour-bar hidden" data-id="harbourBar">
-        <div class="hold" data-id="hold"></div>
+        <button class="hold" data-id="hold" aria-label="Open the hull storage"></button>
         <div class="row tight">
           <button class="btn primary big" data-id="sail">⚓ SET SAIL</button>
           <button class="btn big" data-id="openLog">📖 COLLECTION <b data-id="logCount"></b></button>
@@ -192,10 +195,10 @@ export class FishingUI {
 
       <div class="overlay hidden bg-boat" data-id="boatOv">
         <div class="panel wide"><h2>Boat Workshop <span class="small" data-id="boatCoins"></span></h2>
-          <p class="small">A better boat reaches farther waters (the late game needs the right boat and the fish). A bigger hold carries more catch before you must sell.</p>
+          <p class="small">A better boat reaches farther waters (the late game needs the right boat and the fish) and sails home faster with a heavy catch. A bigger hull gives you more storage slots to fit your catch into.</p>
           <div class="row tight tabs">
             <button class="btn tab on" data-wtab="boat">⛵ BOAT</button>
-            <button class="btn tab" data-wtab="hold">🧊 FISH HOLD</button>
+            <button class="btn tab" data-wtab="hold">🎒 HULL STORAGE</button>
           </div>
           <div class="gear-list" data-id="boatList"></div>
           <div class="row">
@@ -228,6 +231,37 @@ export class FishingUI {
         </div>
         <div class="tankinfo hidden" data-id="tankInfo"></div>
         <div class="tank-empty-full hidden" data-id="tankEmpty"><b>Your aquarium is empty</b><span>Tap 🐠 KEEP IN TANK after a catch, or add fish from your hold.</span></div>
+      </div>
+
+      <div class="overlay hidden bg-boat" data-id="hullOv">
+        <div class="panel wide"><h2>Hull storage <span class="small" data-id="hullSummary"></span></h2>
+          <div class="hull-layout">
+            <div class="hull-board"><div class="hull-grid" data-id="hullGrid"></div></div>
+            <div class="hull-side">
+              <div class="hull-deck" data-id="hullDeck"></div>
+              <div class="hull-info" data-id="hullInfo"></div>
+              <div class="hull-actions">
+                <button class="btn" data-id="hullRotate">⟳ TURN</button>
+                <button class="btn" data-id="hullPack">✨ AUTO-PACK</button>
+                <button class="btn" data-id="hullSell">SELL</button>
+                <button class="btn" data-id="hullKeep">🐠 TANK</button>
+                <button class="btn" data-id="hullDrop">LET GO</button>
+              </div>
+            </div>
+          </div>
+          <div class="row"><button class="btn primary big" data-id="hullClose">DONE</button></div>
+        </div>
+      </div>
+
+      <div class="voyage hidden" data-id="voyageOv">
+        <div class="voyage-boat" data-id="voyageBoat">⛵</div>
+        <div class="voyage-panel">
+          <h2>Sailing home…</h2>
+          <p data-id="voyageText"></p>
+          <div class="vbar"><i data-id="voyageBar"></i></div>
+          <p class="small">A lighter hull, a faster boat or the Tailwind research shortens the trip.</p>
+          <button class="btn" data-id="voyageBack">TURN BACK</button>
+        </div>
       </div>
 
       <div class="overlay hidden bg-aquarium" data-id="tankOv">
@@ -324,7 +358,53 @@ export class FishingUI {
       const c = app.session.lastCatch;
       if (c) this.openLog(c.aberration?.baseSpeciesId ?? c.speciesId);
     });
-    click('resHarbour', () => app.travelToHarbour());
+    click('resHarbour', () => app.returnToHarbour());
+    click('resHull', () => this.openHull());
+    click('btnHull', () => this.openHull());
+    click('hold', () => this.openHull());
+    click('hullClose', () => this.closeOv('hullOv'));
+    click('voyageBack', () => this.closeOv('voyageOv'));
+    click('hullRotate', () => this.hullTurn());
+    click('hullPack', () => {
+      if (app.progress.repackHull()) this.toast('Packed the hull as tightly as it goes.', 2000);
+      else this.toast('Even a perfect packing would not fit everything.', 3000);
+      this.afterHullChange();
+    });
+    click('hullSell', () => {
+      const sel = this.hullSelected();
+      if (!sel) return;
+      const v = app.progress.sellItem(sel.id);
+      app.audio.play('hookPerfect');
+      this.toast(`Sold the ${sel.name} for ${v} coins.`, 2200);
+      this.hullSel = null;
+      this.afterHullChange();
+    });
+    click('hullKeep', () => {
+      const sel = this.hullSelected();
+      if (!sel) return;
+      const r = app.moveToTank(sel.id);
+      if (r.ok) {
+        this.toast(`The ${sel.name} joins your aquarium! 🐠`, 2400);
+        this.hullSel = null;
+      } else this.toast(r.reason, 3200);
+      this.afterHullChange();
+    });
+    click('hullDrop', () => {
+      if (this.hullSel === 'deck' && app.progress.dropPending()) this.toast('You let it go.', 1800);
+      this.hullSel = null;
+      this.afterHullChange();
+    });
+    const grid = $(this.el, 'hullGrid');
+    grid.addEventListener('pointerdown', (e) => this.hullPointer(e, false));
+    grid.addEventListener('pointermove', (e) => this.hullPointer(e, false));
+    grid.addEventListener('pointerleave', () => {
+      if (this.hullPrev) {
+        this.hullPrev = null;
+        this.renderHull();
+      }
+    });
+    grid.addEventListener('click', (e) => this.hullPointer(e, true));
+    $(this.el, 'hullDeck').addEventListener('click', () => this.hullSelect('deck'));
     this.el.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.setTab(b.dataset.tab === 'aberr' ? 'aberr' : 'fish')));
     $(this.el, 'fishGrid').addEventListener('click', (e) => {
       const card = (e.target as HTMLElement).closest<HTMLElement>('[data-species]');
@@ -424,7 +504,7 @@ export class FishingUI {
     });
     click('logClose', () => this.closeLog());
     click('btnHarbour', () => {
-      if (app.session.state === 'IDLE' || app.session.state === 'AIMING' || app.session.state === 'WAITING_FOR_BITE') app.travelToHarbour();
+      if (app.session.state === 'IDLE' || app.session.state === 'AIMING' || app.session.state === 'WAITING_FOR_BITE') app.returnToHarbour();
     });
     click('resume', () => app.resume());
     click('pauseCal', () => {
@@ -451,6 +531,7 @@ export class FishingUI {
       this.refreshSettings();
     });
     click('again', () => {
+      if (app.progress.dropPending()) this.toast('You let the fish go – there was no room for it in the hull.', 2600);
       app.session.fishAgain();
     });
 
@@ -680,6 +761,7 @@ export class FishingUI {
     }
 
     this.cls('btnHarbour', 'hidden', !(st === 'IDLE' || st === 'AIMING' || st === 'WAITING_FOR_BITE'));
+    this.cls('btnHull', 'hidden', !(st === 'IDLE' || st === 'AIMING'));
 
     // bite prompt
     const bite = st === 'BITE_DETECTED';
@@ -722,11 +804,13 @@ export class FishingUI {
     const done = st === 'CAUGHT' || st === 'FISH_ESCAPED';
     this.cls('result', 'hidden', !done);
     if (done) {
-      const key = st + (s.lastCatch?.weightKg ?? '') + (s.lastCatch?.speciesId ?? '') + (s.escapeReason ?? '') + this.app.lastCatchIsNew + this.app.lastCatchKept + this.app.lastResearchGain;
+      const key = st + (s.lastCatch?.weightKg ?? '') + (s.lastCatch?.speciesId ?? '') + (s.escapeReason ?? '') + this.app.lastCatchIsNew + this.app.lastCatchOnDeck() + this.app.lastResearchGain;
       this.set('result', key, () => this.renderResult(s));
       ($(this.el, 'again') as HTMLButtonElement).disabled = !s.resultReady;
       ($(this.el, 'resHarbour') as HTMLButtonElement).disabled = !s.resultReady;
       ($(this.el, 'resInfo') as HTMLButtonElement).disabled = !s.resultReady;
+      this.cls('resHull', 'hidden', st !== 'CAUGHT');
+      $(this.el, 'resHull').classList.toggle('good', st === 'CAUGHT' && this.app.lastCatchOnDeck());
       this.cls('resInfo', 'hidden', st !== 'CAUGHT');
       this.cls('resKeep', 'hidden', st !== 'CAUGHT');
       if (st === 'CAUGHT') {
@@ -734,7 +818,7 @@ export class FishingUI {
         ($(this.el, 'resKeep') as HTMLButtonElement).disabled = !s.resultReady || !k.ok;
         $(this.el, 'resKeep').textContent = this.app.lastCatchTanked ? '🐠 IN YOUR TANK ✓' : '🐠 KEEP IN TANK';
         const note = $(this.el, 'resNote');
-        const text = this.app.lastCatchTanked || k.ok ? '' : k.reason;
+        const text = this.app.lastCatchOnDeck() ? 'No room in the hull! Open HULL to rearrange, or keep or sell it.' : this.app.lastCatchTanked || k.ok ? '' : k.reason;
         if (note.textContent !== text) note.textContent = text;
       }
     }
@@ -767,7 +851,7 @@ export class FishingUI {
       img.src = spriteUrlFromKey(c.spriteKey);
       img.classList.remove('hidden');
       $(this.el, 'resName').textContent = c.speciesName;
-      $(this.el, 'resLine').textContent = this.app.lastCatchKept ? `${c.weightKg.toFixed(2)} kg · worth ${this.app.lastCatchValue} coins` : `${c.weightKg.toFixed(2)} kg · hold full – let go (no coins)`;
+      $(this.el, 'resLine').textContent = this.app.lastCatchOnDeck() ? `${c.weightKg.toFixed(2)} kg · worth ${this.app.lastCatchValue} coins · on deck, no room yet` : `${c.weightKg.toFixed(2)} kg · worth ${this.app.lastCatchValue} coins`;
       const n = this.app.session.caughtThisSession.length;
       const stars = c.tier ? '★'.repeat(c.tier) + '☆'.repeat(5 - c.tier) : '';
       const bits = [c.hookQuality === 'PERFECT' ? 'Perfect hook' : '', c.rarity && c.rarity !== 'ABERRANT' ? c.rarity[0] + c.rarity.slice(1).toLowerCase() : '', stars ? `Difficulty ${stars}` : '', `${n} caught this session`, this.app.lastResearchGain > 0 ? `+${this.app.lastResearchGain} research` : ''];
@@ -794,7 +878,7 @@ export class FishingUI {
     this.harbourLabelsOn = this.app.started;
     this.refreshLabels();
     this.hideFishingChrome();
-    for (const id of ['btnHarbour', 'btnPause', 'locChip']) $(this.el, id).classList.add('hidden');
+    for (const id of ['btnHarbour', 'btnHull', 'btnPause', 'locChip']) $(this.el, id).classList.add('hidden');
     for (const id of ['coinChip', 'gearChip', 'rpChip']) $(this.el, id).classList.remove('hidden');
     $(this.el, 'harbourBar').classList.remove('hidden');
     this.last = {};
@@ -808,7 +892,7 @@ export class FishingUI {
     this.refreshLabels();
     $(this.el, 'harbourBar').classList.add('hidden');
     for (const id of ['coinChip', 'gearChip', 'rpChip']) $(this.el, id).classList.add('hidden');
-    if (this.app.progress.holdFull) this.toast('Your fish hold is full – sell at the Fish Market, or new catches will be let go.', 4200);
+    if (this.app.progress.freeCells <= 2) this.toast('Your hull is almost full – sell at the Fish Market, or new catches may not fit.', 4200);
     $(this.el, 'btnPause').classList.remove('hidden');
     const chip = $(this.el, 'locChip');
     chip.textContent = loc.name;
@@ -822,7 +906,7 @@ export class FishingUI {
   private refreshHold(): void {
     const p = this.app.progress;
     const weird = p.hold.filter((h) => h.aberrant).length;
-    $(this.el, 'hold').textContent = p.hold.length === 0 ? `Fish hold: empty (0/${p.holdCapacity})` : `Fish hold: ${p.hold.length}/${p.holdCapacity}${p.holdFull ? ' FULL' : ''} · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''}`;
+    $(this.el, 'hold').textContent = p.hold.length === 0 ? `🎒 Hull: empty (${p.holdCols}×${p.holdRows} slots)` : `🎒 Hull ${p.usedCells}/${p.holdCapacity} slots · ${p.holdWeight.toFixed(1)} kg · worth ${p.holdValue} coins${weird ? ` · ${weird} aberrant` : ''} ›`;
     $(this.el, 'logCount').textContent = `${this.app.codex.speciesCount}/${ALL_SPECIES.length}`;
     const waiting = p.pendingTips();
     $(this.el, 'tankCount').innerHTML = `${p.tank.length}/${p.tankSpec.capacity}${waiting >= 1 ? ` · +${waiting} ${COIN}` : ''}`;
@@ -923,7 +1007,7 @@ export class FishingUI {
 
   private renderMarket(): void {
     const p = this.app.progress;
-    $(this.el, 'marketCoins').textContent = `— you have ${p.coins} coins · hold ${p.hold.length}/${p.holdCapacity}`;
+    $(this.el, 'marketCoins').textContent = `— you have ${p.coins} coins · ${p.hold.length} fish in the hull`;
     const list = $(this.el, 'holdList');
     list.innerHTML = '';
     if (p.hold.length === 0) list.innerHTML = '<p class="small">Your hold is empty. Go catch something!</p>';
@@ -963,6 +1047,198 @@ export class FishingUI {
     const n = p.nextGear;
     buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'FULLY UPGRADED';
     buy.disabled = !n || !p.canBuyNext();
+  }
+
+  // ------------------------------------------------------------------ hull storage: fit the catch into the grid (select a fish, tap a free spot)
+  /** a fish id in the hull, or 'deck' for the catch waiting on deck */
+  private hullSel: string | null = null;
+  private hullRot = 0;
+  private hullPrev: { x: number; y: number; ok: boolean } | null = null;
+  private hullCell = 36;
+
+  openHull(): void {
+    if (!this.app.started) return;
+    this.hullSel = this.app.progress.pending ? 'deck' : null;
+    this.hullRot = 0;
+    this.hullPrev = null;
+    this.renderHull();
+    this.openOv('hullOv');
+  }
+
+  private hullSelected(): HoldItem | null {
+    const p = this.app.progress;
+    if (!this.hullSel) return null;
+    return this.hullSel === 'deck' ? p.pending : (p.hold.find((h) => h.id === this.hullSel) ?? null);
+  }
+
+  private hullSelect(id: string | null): void {
+    this.hullSel = this.hullSel === id ? null : id;
+    const sel = this.hullSelected();
+    if (!sel) this.hullSel = null;
+    this.hullRot = sel && this.hullSel !== 'deck' ? sel.rot : 0;
+    this.hullPrev = null;
+    this.renderHull();
+  }
+
+  /** after anything changed the hull: redraw, refresh the hold line, and make the catch card re-read its state */
+  private afterHullChange(): void {
+    this.hullPrev = null;
+    this.last = {};
+    this.renderHull();
+    this.refreshHold();
+  }
+
+  private hullTurn(): void {
+    const sel = this.hullSelected();
+    if (!sel) return;
+    const next = (this.hullRot + 1) % 4;
+    if (this.hullSel !== 'deck') {
+      const r = this.app.progress.moveInHull(sel.id, sel.x, sel.y, next);
+      if (!r.ok) this.toast('No room to turn it there – tap a free spot to put it down turned.', 2600);
+    }
+    this.hullRot = next;
+    this.hullPrev = null;
+    this.renderHull();
+  }
+
+  /** which grid cell a pointer event is over, or null if outside the grid */
+  private hullCellAt(e: PointerEvent | MouseEvent): { x: number; y: number } | null {
+    const p = this.app.progress;
+    const r = $(this.el, 'hullGrid').getBoundingClientRect();
+    const step = this.hullCell + 2;
+    const x = Math.floor((e.clientX - r.left) / step);
+    const y = Math.floor((e.clientY - r.top) / step);
+    return x >= 0 && y >= 0 && x < p.holdCols && y < p.holdRows ? { x, y } : null;
+  }
+
+  private hullPointer(e: PointerEvent | MouseEvent, commit: boolean): void {
+    const p = this.app.progress;
+    const at = this.hullCellAt(e);
+    if (!at) return;
+    const sel = this.hullSelected();
+    const occ = p.hold.find((h) => rotate(h.cells, h.rot).some(([cx, cy]) => cx + h.x === at.x && cy + h.y === at.y));
+    if (commit) {
+      if (occ && occ.id !== this.hullSel) return this.hullSelect(occ.id); // tap another fish: pick it up instead
+      if (occ && occ.id === this.hullSel) return this.hullSelect(null); // tap the picked fish again: put it down
+      if (!sel) return;
+      const { w, h } = bounds(rotate(sel.cells, this.hullRot));
+      const x = at.x - Math.floor(w / 2);
+      const y = at.y - Math.floor(h / 2);
+      const r = this.hullSel === 'deck' ? p.placePending(x, y, this.hullRot) : p.moveInHull(sel.id, x, y, this.hullRot);
+      if (!r.ok) {
+        this.toast(r.reason, 1800);
+        return;
+      }
+      this.app.audio.play('click');
+      this.hullSel = null;
+      this.afterHullChange();
+      return;
+    }
+    if (!sel || occ) {
+      if (this.hullPrev) {
+        this.hullPrev = null;
+        this.renderHull();
+      }
+      return;
+    }
+    const { w, h } = bounds(rotate(sel.cells, this.hullRot));
+    const x = at.x - Math.floor(w / 2);
+    const y = at.y - Math.floor(h / 2);
+    const ok = fits(p.holdCols, p.holdRows, occupied(p.hold, sel.id), sel.cells, x, y, this.hullRot);
+    if (!this.hullPrev || this.hullPrev.x !== x || this.hullPrev.y !== y || this.hullPrev.ok !== ok) {
+      this.hullPrev = { x, y, ok };
+      this.renderHull();
+    }
+  }
+
+  /** one fish as colourful tiles, with its sprite clipped to exactly its footprint (so it never spills into a neighbour's cell) */
+  private hullFishHtml(it: HoldItem, x: number, y: number, rot: number, extra = ''): string {
+    const c = this.hullCell;
+    const step = c + 2;
+    const cells = rotate(it.cells, rot);
+    const { w, h } = bounds(cells);
+    const set = new Set(cells.map(([cx, cy]) => `${cx},${cy}`));
+    const bw = w * step - 2;
+    const bh = h * step - 2;
+    const tier = describeFish(it.spriteKey)?.tier ?? 1;
+    const tiles = cells
+      .map(([cx, cy]) => {
+        const edge = [!set.has(`${cx},${cy - 1}`) ? ' et' : '', !set.has(`${cx + 1},${cy}`) ? ' er' : '', !set.has(`${cx},${cy + 1}`) ? ' eb' : '', !set.has(`${cx - 1},${cy}`) ? ' el' : ''].join('');
+        return `<i class="hfc${edge}" style="left:${cx * step}px;top:${cy * step}px;width:${set.has(`${cx + 1},${cy}`) ? step : c}px;height:${set.has(`${cx},${cy + 1}`) ? step : c}px"></i>`;
+      })
+      .join('');
+    const clip = cells.map(([cx, cy]) => `M${cx * step} ${cy * step}h${set.has(`${cx + 1},${cy}`) ? step : c}v${set.has(`${cx},${cy + 1}`) ? step : c}h-${set.has(`${cx + 1},${cy}`) ? step : c}z`).join('');
+    const iw = (rot % 2 ? h : w) * step - 2;
+    const ih = (rot % 2 ? w : h) * step - 2;
+    const tf = rot === 1 ? 'rotate(90deg)' : rot === 3 ? 'rotate(-90deg)' : rot === 2 ? 'scaleX(-1)' : 'none';
+    const sel = this.hullSel === it.id || extra === 'deck' ? ' sel' : '';
+    return `<div class="hf t${tier}${it.aberrant ? ' ab' : ''}${sel}" data-id="${it.id}" style="left:${x * step}px;top:${y * step}px;width:${bw}px;height:${bh}px">${tiles}<div class="hs" style="clip-path:path('${clip}')"><img src="${spriteUrlFromKey(it.spriteKey)}" alt="${it.name}" style="width:${iw}px;height:${ih}px;left:${(bw - iw) / 2}px;top:${(bh - ih) / 2}px;transform:${tf}" /></div></div>`;
+  }
+
+  private renderHull(): void {
+    const p = this.app.progress;
+    const cols = p.holdCols;
+    const rows = p.holdRows;
+    const gap = 2;
+    const availW = Math.min(window.innerWidth * 0.5, 520);
+    const availH = Math.min(window.innerHeight * 0.52, 330);
+    this.hullCell = Math.max(20, Math.min(46, Math.floor(Math.min((availW - (cols - 1) * gap) / cols, (availH - (rows - 1) * gap) / rows))));
+    const step = this.hullCell + gap;
+    $(this.el, 'hullSummary').textContent = `— ${p.holdSpec.name} · ${p.usedCells}/${p.holdCapacity} slots · ${p.holdWeight.toFixed(1)} kg`;
+    const grid = $(this.el, 'hullGrid');
+    grid.style.cssText = `width:${cols * step - gap}px;height:${rows * step - gap}px;--c:${this.hullCell}px`;
+    let html = '';
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) html += `<i class="hc" style="left:${x * step}px;top:${y * step}px;width:${this.hullCell}px;height:${this.hullCell}px"></i>`;
+    for (const it of p.hold) html += this.hullFishHtml(it, it.x, it.y, it.rot);
+    const sel = this.hullSelected();
+    if (sel && this.hullPrev) {
+      for (const [cx, cy] of rotate(sel.cells, this.hullRot)) {
+        const gx = cx + this.hullPrev.x;
+        const gy = cy + this.hullPrev.y;
+        if (gx >= 0 && gy >= 0 && gx < cols && gy < rows) html += `<i class="hp ${this.hullPrev.ok ? 'ok' : 'bad'}" style="left:${gx * step}px;top:${gy * step}px;width:${this.hullCell}px;height:${this.hullCell}px"></i>`;
+      }
+    }
+    grid.innerHTML = html;
+
+    // the catch waiting on deck, and the details of whatever is picked up
+    const deck = $(this.el, 'hullDeck');
+    const pend = p.pending;
+    deck.classList.toggle('hidden', !pend);
+    deck.innerHTML = pend
+      ? `<button class="deckfish${this.hullSel === 'deck' ? ' sel' : ''}" data-id="deck"><img src="${spriteUrlFromKey(pend.spriteKey)}" alt="" /><span><em>ON DECK – no room!</em><b>${pend.name}</b> ${pend.weightKg.toFixed(2)} kg · ${pend.cells.length} slots</span></button>`
+      : '';
+    const info = $(this.el, 'hullInfo');
+    info.innerHTML = sel
+      ? `<b>${sel.name}</b>${sel.aberrant ? ' <em>aberrant</em>' : ''}<span>${sel.weightKg.toFixed(2)} kg · ${sel.cells.length} slot${sel.cells.length === 1 ? '' : 's'} · worth ${sel.value} ${COIN}</span><span class="small">${this.hullSel === 'deck' ? 'Tap a free spot to stow it.' : 'Tap a free spot to move it, or the fish again to put it down.'}</span>`
+      : `<span>Tap a fish to pick it up, then tap a free spot to put it down. TURN rotates it. Heavy cargo makes the sail home slower (${p.voyageSeconds > 0 ? `${p.voyageSeconds.toFixed(1)} s now` : 'no wait now'}).</span>`;
+    ($(this.el, 'hullRotate') as HTMLButtonElement).disabled = !sel;
+    ($(this.el, 'hullSell') as HTMLButtonElement).disabled = !sel;
+    ($(this.el, 'hullKeep') as HTMLButtonElement).disabled = !sel || !p.tankAccepts(sel).ok;
+    ($(this.el, 'hullDrop') as HTMLButtonElement).disabled = this.hullSel !== 'deck';
+    ($(this.el, 'hullPack') as HTMLButtonElement).disabled = p.hold.length === 0 && !pend;
+  }
+
+  /** The sail home: a short voyage whose length depends on the cargo. TURN BACK stays at the fishing spot. */
+  startVoyage(secs: number, kg: number, done: () => void): void {
+    $(this.el, 'voyageText').textContent = `Cargo ${kg.toFixed(1)} kg · about ${secs.toFixed(1)} s`;
+    this.openOv('voyageOv');
+    const t0 = performance.now();
+    const bar = $(this.el, 'voyageBar');
+    const boat = $(this.el, 'voyageBoat');
+    const tick = (): void => {
+      if (!this.openSet.has('voyageOv')) return; // turned back
+      const f = Math.min(1, (performance.now() - t0) / (secs * 1000));
+      bar.style.width = `${(f * 100).toFixed(1)}%`;
+      boat.style.left = `${(8 + f * 80).toFixed(1)}%`;
+      if (f >= 1) {
+        this.closeOv('voyageOv');
+        done();
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    bar.style.width = '0%';
+    requestAnimationFrame(tick);
   }
 
   // ------------------------------------------------------------------ aquarium
@@ -1176,6 +1452,7 @@ export class FishingUI {
         card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
         card.innerHTML = `<b>${b.name}</b><span class="tag">Level ${b.level}${b.level === p.boatLevel ? ' · YOUR BOAT' : owned ? ' · owned' : ` · ${b.cost} ${COIN}`}</span>
           <span class="meta">${b.blurb}</span>
+          <span class="meta">${b.speed > 1 ? `Sails home ${Math.round((1 - 1 / b.speed) * 100)}% faster` : 'Standard speed home'}</span>
           ${opens.length ? `<span class="unlocks">Needed for: ${opens.join(', ')}</span>` : ''}`;
         list.appendChild(card);
       }
@@ -1189,11 +1466,11 @@ export class FishingUI {
         const card = document.createElement('div');
         card.className = `gear-card${owned ? ' owned' : ''}${next ? ' next' : ''}`;
         card.innerHTML = `<b>${h.name}</b><span class="tag">Level ${h.level}${h.level === p.holdLevel ? ' · IN USE' : owned ? ' · owned' : ` · ${h.cost} ${COIN}`}</span>
-          <span class="meta">Holds ${h.capacity} fish. When it is full, new catches are let go.</span>`;
+          <span class="meta">${h.cols} × ${h.rows} = ${h.capacity} storage slots. Fish are fitted in like pieces: big fish take more room.</span>`;
         list.appendChild(card);
       }
       const n = p.nextHold;
-      buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'BIGGEST HOLD OWNED';
+      buy.innerHTML = n ? `BUY ${n.name.toUpperCase()} · ${n.cost} ${COIN}` : 'BIGGEST HULL OWNED';
       buy.disabled = !n || !p.canBuyHold();
     }
   }

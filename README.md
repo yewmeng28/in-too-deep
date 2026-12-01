@@ -26,7 +26,8 @@ Everything is pixel art, and all of it is drawn by scripts in this repo.
 - **8 fishing locations**, each with its own scenery, weather and fish, from Stillwater Lake to Sunken Atlantis.
 - **41 species and 101 aberrant forms.** Now and then the fish on your line is *wrong*: a hollow sardine, a koi made of embers, a fish wearing a goldfish bowl. Aberrant catches fight differently, sell for triple and fill your aberration log.
 - **A living harbour hub** with a Fish Market, Gear Shop, Boat Workshop and Research Journal. Tap any shop sign to go in.
-- **Progression you choose.** 7 rods, 4 boats, 4 fish holds and 7 research techniques. Places unlock by fish caught *or* rod strength, and the late game needs the right boat too.
+- **A hull you pack.** Fish take up slots by weight (a sardine is one, a great white eight), and you fit them into your hull's grid like pieces. A bigger hull gives more slots. A heavy load also slows the sail home, which faster boats and research shorten.
+- **Progression you choose.** 7 rods, 4 boats, 4 hull sizes and 8 research techniques. Places unlock by fish caught *or* rod strength, and the late game needs the right boat too.
 - **A fincyclopedia.** Every species and aberrant form you land is recorded with its heaviest and lightest catch.
 - **Your own aquarium.** Keep the fish you love instead of selling them, watch them swim, and let visitors tip you for the rare ones (see below).
 
@@ -39,7 +40,7 @@ Everything is pixel art, and all of it is drawn by scripts in this repo.
 3. **Wait** for a bite. A faster bobber means a fish is interested.
 4. **Hook** it inside the 1.5 s window: a flick up or the HOOK! button. A *perfect* hook starts the fight with the fish closer.
 5. **Fight.** Watch the pull meter: the red dot is where the fish pulls, the white dot is your tilt. Tilt **against** it, **hold REEL**, and let go when the line goes amber or red. Tension, stamina and distance are all in one panel.
-6. **Land it**, then **sell it**, **keep it** for your aquarium, or look it up in the collection.
+6. **Land it.** It is stowed in your hull grid (no room? make some, sell it, or let it go). Then **sell** it, **keep** it for your aquarium, or look it up in the collection. Sailing home with a heavy hull takes longer.
 
 ### Controls
 
@@ -71,8 +72,8 @@ The first five open with fish *or* a strong enough rod. The deepest three need r
 ## Grow your harbour
 
 - **Gear Shop:** seven rods, each reeling faster, straining the line less and casting further.
-- **Boat Workshop:** four boats (they gate the far waters) and four fish holds (a full hold means new catches are let go).
-- **Research Journal:** landing fish earns research points (more for hard fish, first-ever species and new aberrations). Spend them on seven permanent techniques: a longer hook window, gentler line strain, quicker bites, faster reeling, tireless pursuit, better sale prices, and more aberrations.
+- **Boat Workshop:** four boats (they gate the far waters and sail home faster) and four hull sizes (more storage slots).
+- **Research Journal:** landing fish earns research points (more for hard fish, first-ever species and new aberrations). Spend them on eight permanent techniques: a longer hook window, gentler line strain, quicker bites, faster reeling, tireless pursuit, better sale prices, more aberrations, and a quicker sail home.
 - **Fish Market:** sell the hold for coins.
 
 ### Your aquarium

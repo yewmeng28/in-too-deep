@@ -387,3 +387,44 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .tf.still .fr { animation: none; }
 .tf.still .drift { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tf .drift { animation: none; } }
+
+/* hull storage: a grid you fit your catch into */
+.hull-layout { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; margin: 6px 0 8px; text-align: left; }
+.hull-board { background: rgba(6, 14, 28, .88); border: 2px solid rgba(255,255,255,.22); border-radius: 14px; padding: 10px; }
+.hull-grid { position: relative; touch-action: manipulation; }
+.hc { position: absolute; background: rgba(58, 84, 122, .55); border: 1px solid rgba(255,255,255,.14); border-radius: 4px; box-sizing: border-box; }
+.hf { position: absolute; cursor: pointer; }
+.hfc { position: absolute; box-sizing: border-box; background: var(--tile, #4fa3d9); border-radius: 3px; }
+.hfc.et { border-top: 2px solid rgba(255,255,255,.65); } .hfc.er { border-right: 2px solid rgba(0,0,0,.35); }
+.hfc.eb { border-bottom: 2px solid rgba(0,0,0,.35); } .hfc.el { border-left: 2px solid rgba(255,255,255,.65); }
+.hf.t1 { --tile: #4a98c9; } .hf.t2 { --tile: #3fae82; } .hf.t3 { --tile: #d3a63a; } .hf.t4 { --tile: #d9742f; } .hf.t5 { --tile: #bf4a3a; }
+.hf.ab { --tile: #8a5ee0; }
+.hf.sel .hfc { filter: brightness(1.25); outline: 0; }
+.hf.sel { filter: drop-shadow(0 0 5px #fff); z-index: 2; }
+.hs { position: absolute; inset: 0; pointer-events: none; }
+.hs img { position: absolute; max-width: none; image-rendering: pixelated; object-fit: contain; }
+.hp { position: absolute; border-radius: 4px; pointer-events: none; z-index: 3; box-sizing: border-box; }
+.hp.ok { background: rgba(80, 230, 140, .45); border: 2px solid #5be08f; }
+.hp.bad { background: rgba(255, 90, 80, .4); border: 2px solid #ff6a5a; }
+.hull-side { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.hull-info { background: rgba(6, 14, 28, .8); border-radius: 10px; padding: 8px 10px; font-size: 12px; min-height: 64px; display: flex; flex-direction: column; gap: 3px; }
+.hull-info em { color: #d9a8ff; font-style: normal; font-weight: 800; }
+.hull-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hull-actions .btn { min-height: 38px; font-size: 12px; padding: 4px 10px; }
+.deckfish { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; background: rgba(120, 40, 30, .85); border: 2px solid #ff9a8f; border-radius: 10px; padding: 4px 8px; color: #fff; font: inherit; font-size: 12px; animation: goodpulse 1.2s ease-in-out infinite alternate; }
+.deckfish.sel { border-color: #fff; box-shadow: 0 0 10px #fff; }
+.deckfish img { width: 54px; image-rendering: pixelated; }
+.deckfish span { display: flex; flex-direction: column; } .deckfish em { color: #ffd0c8; font-style: normal; font-size: 10px; font-weight: 800; }
+.holdbtn, .harbour-bar button.hold { cursor: pointer; border: 0; color: #fff; font: inherit; }
+@media (max-width: 700px) { .hull-layout { grid-template-columns: 1fr; } }
+
+/* sailing home */
+.voyage { position: absolute; inset: 0; background: linear-gradient(#5aa6e6 0 46%, #2a78b8 46% 100%); display: flex; align-items: flex-end; justify-content: center; pointer-events: auto; z-index: 20; overflow: hidden; }
+.voyage-boat { position: absolute; top: 34%; left: 8%; font-size: clamp(40px, 12vh, 80px); transform: translateX(-50%); animation: boatbob 1.4s ease-in-out infinite alternate; filter: drop-shadow(0 4px 0 rgba(0,0,0,.25)); }
+@keyframes boatbob { from { transform: translate(-50%, 0) rotate(-3deg); } to { transform: translate(-50%, 6px) rotate(3deg); } }
+.voyage-panel { margin-bottom: calc(var(--safe-b) + 18px); background: rgba(8, 20, 40, .82); border: 2px solid rgba(255,255,255,.25); border-radius: 16px; padding: 12px 22px 14px; text-align: center; min-width: min(70vw, 420px); }
+.voyage-panel h2 { margin: 0 0 4px; font-size: 22px; }
+.voyage-panel p { margin: 4px 0; }
+.vbar { height: 14px; border-radius: 8px; background: #0a1220; border: 1px solid rgba(255,255,255,.25); overflow: hidden; margin: 8px 0; }
+.vbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f8ae6, #6fd0ff); }
+@media (prefers-reduced-motion: reduce) { .voyage-boat, .deckfish { animation: none; } }

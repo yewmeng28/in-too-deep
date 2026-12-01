@@ -101,11 +101,29 @@ try {
   await app(() => window.__fishing.app.progress.addResearch(30));
   await app(() => window.__fishing.app.ui.openResearch());
   await page.waitForSelector('.tech-card', { state: 'visible' });
-  check((await page.locator('.tech-card').count()) === 7, 'the research journal lists 7 techniques');
+  check((await page.locator('.tech-card').count()) === 8, 'the research journal lists 8 techniques');
   await shot('02g-research');
   await page.locator('[data-tech="quickEyes"]').tap({ force: true });
   check((await app(() => window.__fishing.app.progress.techniqueLevel('quickEyes'))) === 1, 'spending research points learns a technique');
   await page.tap('[data-id="researchClose"]');
+
+  // hull storage: a catch occupies slots in a grid, and a heavy hull makes the sail home take time
+  await app(() => {
+    const p = window.__fishing.app.progress;
+    for (const [id, name, kg, tier] of [['carp', 'Carp', 6, 3], ['perch', 'Perch', 0.9, 1], ['catfish', 'Catfish', 5, 3], ['eel', 'Eel', 2, 3], ['sardine', 'Sardine', 0.1, 1], ['cod', 'Cod', 18, 3]]) {
+      p.recordCatch({ speciesId: id, speciesName: name, weightKg: kg, hookQuality: 'GOOD', spriteKey: 'fish-' + id, tier, rarity: 'COMMON' });
+    }
+  });
+  await app(() => window.__fishing.app.ui.openHull());
+  await page.waitForSelector('.hf', { state: 'visible' });
+  check((await page.locator('.hf').count()) === (await app(() => window.__fishing.app.progress.hold.length)), 'every fish in the hull is drawn on the grid');
+  await page.locator('.hf').first().tap({ force: true }); // pick a fish up
+  await page.waitForTimeout(300);
+  await shot('02l-hull-storage');
+  check((await app(() => window.__fishing.app.progress.voyageSeconds)) > 0, 'a loaded hull makes the sail home take time');
+  await page.locator('[data-id="hullClose"]').tap({ force: true });
+  await app(() => window.__fishing.app.progress.sellAll());
+  check((await app(() => window.__fishing.app.progress.voyageSeconds)) === 0, 'an empty hull sails home at once');
 
   // aquarium: a full-screen tank; keep a fish in it from the management panel and watch it swim
   await app(() => window.__fishing.app.progress.recordCatch({ speciesId: 'perch', speciesName: 'Perch', weightKg: 0.8, hookQuality: 'GOOD', spriteKey: 'fish-perch', tier: 1, rarity: 'COMMON' }));

@@ -83,15 +83,22 @@ describe('keeping fish in the aquarium', () => {
     expect(p.hold.length).toBe(1);
   });
 
-  it('keeps a fresh catch that did not fit in a full hold, straight into the tank', () => {
+  it('keeps a fresh catch that did not fit in a full hull, straight into the tank (from the deck)', () => {
     const p = new Progress(store());
     for (let i = 0; i < p.holdCapacity; i++) p.recordCatch(fish());
     const extra = p.recordCatch(fish());
     expect(extra.kept).toBe(false);
-    expect(p.keepInTank(extra.id)).toMatchObject({ ok: false }); // not in the hold, and nothing passed
-    expect(p.keepInTank(extra.id, extra)).toEqual({ ok: true });
+    expect(p.pending?.id).toBe(extra.id);
+    const before = p.hold.length;
+    expect(p.keepInTank(extra.id)).toEqual({ ok: true }); // found on deck
     expect(p.tank.length).toBe(1);
-    expect(p.hold.length).toBe(p.holdCapacity);
+    expect(p.pending).toBeNull();
+    expect(p.hold.length).toBe(before);
+    // and the catch card's own copy of the fish works too, once the deck has moved on
+    const other = p.recordCatch(fish());
+    p.dropPending();
+    expect(p.keepInTank(other.id, other)).toEqual({ ok: true });
+    expect(p.tank.length).toBe(2);
   });
 
   it('refuses unknown fish, unsuitable fish and a full tank, and changes nothing', () => {

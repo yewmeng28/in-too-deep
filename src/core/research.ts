@@ -3,7 +3,7 @@
  * something the fishing loop already has (hook window, line strain, bite delay, reel speed, sale price, aberration chance, stamina).
  * Pure data + maths; Progress stores the levels, the app turns them into Perks for the fishing session.
  */
-export type TechniqueId = 'quickEyes' | 'calmLine' | 'patience' | 'strongArms' | 'fishmonger' | 'oddity' | 'tireless';
+export type TechniqueId = 'quickEyes' | 'calmLine' | 'patience' | 'strongArms' | 'fishmonger' | 'oddity' | 'tireless' | 'tailwind';
 
 export interface Technique {
   id: TechniqueId;
@@ -24,6 +24,7 @@ export const TECHNIQUES: readonly Technique[] = [
   { id: 'strongArms', name: 'Strong Arms', icon: '💪', blurb: 'You reel the fish in faster.', costs: [30, 80, 160], step: 0.05 },
   { id: 'tireless', name: 'Tired Fish', icon: '🐟', blurb: 'Fish run out of stamina sooner.', costs: [30, 80, 160], step: 0.08 },
   { id: 'fishmonger', name: 'Fishmonger', icon: '⚖️', blurb: 'Every fish sells for more.', costs: [30, 80, 160], step: 0.05 },
+  { id: 'tailwind', name: 'Tailwind', icon: '💨', blurb: 'The sail home with a heavy catch takes less time.', costs: [30, 80, 160], step: 0.1 },
   { id: 'oddity', name: 'Oddity Lure', icon: '☠', blurb: 'Aberrant sub-species turn up more often.', costs: [30, 80, 160], step: 0.2 },
 ];
 export const MAX_TECHNIQUE_LEVEL = 3;
@@ -39,8 +40,10 @@ export interface Perks {
   staminaDrain: number;
   sellValue: number;
   aberrantChance: number;
+  /** multiplier on the time it takes to sail home with a catch */
+  voyage: number;
 }
-export const NO_PERKS: Perks = { hookWindow: 1, lineStrain: 1, biteDelay: 1, reelSpeed: 1, staminaDrain: 1, sellValue: 1, aberrantChance: 1 };
+export const NO_PERKS: Perks = { hookWindow: 1, lineStrain: 1, biteDelay: 1, reelSpeed: 1, staminaDrain: 1, sellValue: 1, aberrantChance: 1, voyage: 1 };
 
 export const techniqueById = (id: string): Technique | undefined => TECHNIQUES.find((t) => t.id === id);
 
@@ -61,6 +64,7 @@ export function perksFor(levels: TechniqueLevels): Perks {
     staminaDrain: 1 + step('tireless') * L('tireless'),
     sellValue: 1 + step('fishmonger') * L('fishmonger'),
     aberrantChance: 1 + step('oddity') * L('oddity'),
+    voyage: 1 - step('tailwind') * L('tailwind'),
   };
 }
 
@@ -81,6 +85,7 @@ export function effectText(t: Technique, level: number): string {
     case 'tireless': return `+${pct}% faster stamina drain`;
     case 'fishmonger': return `+${pct}% sale price`;
     case 'oddity': return `+${pct}% aberration chance`;
+    case 'tailwind': return `−${pct}% sailing time home`;
   }
 }
 

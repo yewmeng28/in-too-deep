@@ -195,6 +195,27 @@ export class GameApp {
     return ok;
   }
 
+  /** Is the fish just caught still waiting on deck because the hull had no room? */
+  lastCatchOnDeck(): boolean {
+    return !!this.lastCatchItem && this.progress.pending?.id === this.lastCatchItem.id;
+  }
+
+  /**
+   * Sail home. A heavy hull makes the trip take time (see core/voyage.ts), shortened by a faster boat and the Tailwind research;
+   * an empty hull is instant. Whatever is still waiting on deck is let go on arrival.
+   */
+  returnToHarbour(): void {
+    if (this.travelling) return;
+    const arrive = (): void => {
+      this.progress.dropPending();
+      this.travelToHarbour();
+    };
+    let secs = this.progress.voyageSeconds;
+    if (this.flags.fast) secs = Math.min(secs, 0.4); // ?fast: keep tests quick
+    if (secs <= 0) arrive();
+    else this.ui.startVoyage(secs, this.progress.holdWeight, arrive);
+  }
+
   /** Can the fish just caught go into the aquarium? (the catch card's KEEP button) */
   canKeepLastCatch(): TankCheck {
     if (!this.lastCatchItem) return { ok: false, reason: 'Nothing to keep.' };
@@ -336,6 +357,11 @@ export class GameApp {
     this.started = true;
     this.paused = false;
     this.ui.onStarted();
+    const sold = this.progress.legacySold;
+    if (sold) {
+      this.progress.legacySold = null;
+      this.ui.toast(`Your old fish hold did not all fit the new hull grid: ${sold.count} fish were sold for ${sold.coins} coins.`, 6000);
+    }
     (this.scene as { playIntro?: () => void } | null)?.playIntro?.();
   }
 

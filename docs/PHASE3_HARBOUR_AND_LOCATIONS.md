@@ -204,12 +204,16 @@ To make "upgrading your gear" possible there is now a small economy (this was ou
   Sailing to a locked place is refused with a toast, and the app announces "🔓 New location unlocked" after a catch or a purchase that opens one.
 * **Boat Workshop** (harbour → the workshop):
   * **Boat** – Rowboat, Skiff (1 500), Trawler (8 000), Deep Cruiser (30 000). The boat gates the far locations (table above).
-  * **Fish hold** – Bucket (12 fish), Ice Box (20, 150 coins), Cooler Hold (32, 700), Refrigerated Hold (50, 3 000). When the hold is full a new catch is **let go**: it still counts as caught
-    (collection, unlocks, research) but pays nothing, so you have to go and sell.
+  * **Hull storage** – a grid you fit your catch into, like pieces (`src/core/hull.ts`). Every fish takes a footprint decided by its weight (< 0.3 kg 1 slot, up to 4 kg 3, up to 40 kg 5, 120 kg 6, 350 kg 8, 800 kg 9, heavier 12), in a shape picked per species
+    (eels, swordfish, narwhals and other long fish stay straight). Grids: Cramped Hull 6×3 (free), Roomy Hull 7×4 (150), Cargo Hull 8×5 (700), Freighter Hull 9×6 (3 000).
+    A catch is stowed at the first spot it fits (turned if need be); with no room it waits **on deck** until you make space, sell it, keep it for the aquarium or let it go (it is let go when you fish again or sail off).
+    Open the **hull screen** from the 🎒 button, the catch card or the harbour: tap a fish to pick it up, tap a free spot to put it down (green = fits), TURN rotates, AUTO-PACK re-packs everything, SELL / 🐠 TANK / LET GO act on the picked fish.
+  * **Sailing home** takes time in proportion to what is in the hull: `1.5 s + 2.2 s × √(kg / 10)` (at most 18 s), divided by the boat's speed (Rowboat ×1, Skiff ×1.3, Trawler ×1.7, Deep Cruiser ×2.2) and shortened by the
+    **Tailwind** research (−10 % per level). An empty hull sails home at once; TURN BACK cancels the trip. (`src/core/voyage.ts`)
 * **Research Journal** (harbour → the research house): landing a fish earns **research points** (`src/core/research.ts`) – its difficulty tier, +5 × tier the first time you land a species, +3 for an
-  aberrant catch and +15 for an aberrant form you have never caught. Spend them on seven permanent techniques, three levels each (30 / 80 / 160 RP):
+  aberrant catch and +15 for an aberrant form you have never caught. Spend them on eight permanent techniques, three levels each (30 / 80 / 160 RP):
   Quick Eyes (+10 % hook window per level), Calm Line (−5 % line strain), Patient Angler (−8 % wait for a bite), Strong Arms (+5 % reel speed), Tired Fish (+8 % stamina drain),
-  Fishmonger (+5 % sale price), Oddity Lure (+20 % aberration chance).
+  Fishmonger (+5 % sale price), Oddity Lure (+20 % aberration chance), Tailwind (−10 % time to sail home).
 * **Aquarium** (harbour bar → 🐠 AQUARIUM, or 🐠 KEEP IN TANK on the catch card): instead of selling a fish you can **keep** it in a tank and watch it swim. The tank has a capacity, a
   hardest species it can house (the species' difficulty tier; an aberrant form counts as its base species) and whether it can keep aberrant forms at all (`src/core/aquarium.ts`):
 

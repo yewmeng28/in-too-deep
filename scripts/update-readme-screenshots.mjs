@@ -17,7 +17,7 @@ const outDir = outArg || (repo ? 'shots-out' : 'docs/screenshots');
 
 // [smoke-test file stem, caption]; entries whose file is missing are skipped, so a partial run still produces a gallery
 const GROUPS = [
-  ['Harbour and menus', [['01-start', 'Title screen'], ['02-harbour', 'Harbour hub'], ['03-destinations', 'Choose where to fish'], ['02c-locked-destinations', 'Locations unlock by fish caught or rod strength'], ['02h-fish-market', 'Fish Market'], ['02d-gear-shop', 'Gear Shop'], ['02f-boat-workshop', 'Boat Workshop'], ['02g-research', 'Research Journal'], ['02e-collection', 'Fish collection'], ['02b-aberration-log', 'Aberration log']]],
+  ['Harbour and menus', [['01-start', 'Title screen'], ['02-harbour', 'Harbour hub'], ['03-destinations', 'Choose where to fish'], ['02c-locked-destinations', 'Locations unlock by fish caught or rod strength'], ['02h-fish-market', 'Fish Market'], ['02d-gear-shop', 'Gear Shop'], ['02f-boat-workshop', 'Boat Workshop'], ['02l-hull-storage', 'Hull storage: fit your catch into the grid'], ['02g-research', 'Research Journal'], ['02e-collection', 'Fish collection'], ['02b-aberration-log', 'Aberration log']]],
   ['Your aquarium', [['02i-aquarium', 'A full-screen tank: kept fish swim, blow bubbles and earn visitor tips'], ['02k-aquarium-manage', 'Choose which fish to keep, see what each earns, and upgrade the tank']]],
   ['The fishing loop', [['06-aiming', 'Aim'], ['07-casting', 'Cast'], ['09-bite', 'Bite!'], ['11-fight', 'Fight'], ['12-result', 'Catch result'], ['12b-fish-info', 'Fish info']]],
   ['Locations', [

@@ -46,6 +46,8 @@ describe('techniques', () => {
     expect(p.staminaDrain).toBeGreaterThan(1);
     expect(p.sellValue).toBeGreaterThan(1);
     expect(p.aberrantChance).toBeGreaterThan(1);
+    expect(perksFor({ tailwind: 3 }).voyage).toBeLessThan(1);
+    expect(perksFor({}).voyage).toBe(1);
     expect(perksFor({ quickEyes: 1 }).hookWindow).toBeLessThan(perksFor({ quickEyes: 2 }).hookWindow);
     expect(perksFor({ quickEyes: 99 }).hookWindow).toBe(perksFor({ quickEyes: 3 }).hookWindow);
   });

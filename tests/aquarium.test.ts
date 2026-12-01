@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABERRATIONS, aberrationKey } from '../src/core/aberrations';
-import { ABERRANT_APPEAL, describeFish, hasGills, TIPS_CAP_MIN, TIPS_PER_MIN, tipsBreakdown, tipsPerMinute, MAX_TANK, minTankFor, motionOf, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
+import { ABERRANT_APPEAL, describeFish, habitatOf, hasGills, TIPS_CAP_MIN, TIPS_PER_MIN, tipsBreakdown, tipsPerMinute, MAX_TANK, minTankFor, motionOf, swimLane, TANKS, tankCheck, tankOf } from '../src/core/aquarium';
 import { ALL_SPECIES } from '../src/core/fishData';
 import type { CatchResult } from '../src/core/fishingTypes';
 import { Progress } from '../src/core/progression';
@@ -320,5 +320,59 @@ describe('visitor tips (aquarium revenue)', () => {
     const c = new Progress(st);
     expect(c.pendingTips(Date.now())).toBe(0);
     expect(c.pendingTips(Date.now() + 30 * MIN)).toBeGreaterThan(0);
+  });
+});
+
+describe('where creatures live in the tank', () => {
+  it('crabs and the clam are seabed creatures, rays and flatfish glide along the bottom, jellyfish drift', () => {
+    for (const id of ['hermit-crab', 'cinder-crab', 'pearl-clam']) expect(habitatOf(id), id).toBe('seabed');
+    for (const id of ['stingray', 'obsidian-ray', 'flounder']) expect(habitatOf(id), id).toBe('bottom');
+    for (const id of ['jellyfish', 'nautilus']) expect(habitatOf(id), id).toBe('drifter');
+    for (const id of ['perch', 'koi', 'great-white', 'sea-turtle', 'seahorse']) expect(habitatOf(id), id).toBe('open');
+    expect(describeFish('fish-hermit-crab')?.habitat).toBe('seabed');
+    expect(describeFish(`fish-ab-${firstAberrationOf('hermit-crab')}`)?.habitat).toBe('seabed'); // aberrant forms live where their species does
+  });
+
+  it('seabed creatures sit on the sand and the clam never moves; open-water fish are placed by height', () => {
+    for (let i = 0; i < 500; i++) {
+      const id = `s${i}${Math.random()}`;
+      const crab = swimLane(id, 0.6, 'seabed', 'scuttle');
+      expect(crab.bottom).not.toBeNull();
+      expect(crab.bottom as number).toBeGreaterThanOrEqual(11.5);
+      expect(crab.bottom as number).toBeLessThan(14.5);
+      expect(crab.still).toBe(false);
+      expect(crab.drift).toBe(0); // it does not float up
+      expect(crab.dur).toBeGreaterThanOrEqual(60); // and crawls slowly
+      const clam = swimLane(id, 0.8, 'seabed', 'still');
+      expect(clam.still).toBe(true);
+      expect(clam.x).toBeGreaterThanOrEqual(4);
+      expect(clam.x).toBeLessThan(80);
+      const ray = swimLane(id, 1, 'bottom', 'flap');
+      expect(ray.bottom as number).toBeGreaterThanOrEqual(12.5);
+      expect(Math.abs(ray.drift)).toBeLessThanOrEqual(3);
+      const fishy = swimLane(id, 0.75, 'open', 'swim');
+      expect(fishy.bottom).toBeNull();
+    }
+  });
+
+  it('open-water fish wander vertically too: the second lane is always in the water, and they change height', () => {
+    let moved = 0;
+    for (let i = 0; i < 1000; i++) {
+      const l = swimLane(`w${i}${Math.random()}`, 0.75);
+      const end = l.top + l.drift;
+      expect(end).toBeGreaterThanOrEqual(5);
+      expect(end).toBeLessThan(58);
+      expect(l.driftDur).toBeGreaterThanOrEqual(9);
+      expect(l.driftDelay).toBeLessThanOrEqual(0);
+      expect(l.driftDelay).toBeGreaterThan(-l.driftDur);
+      if (Math.abs(l.drift) >= 8) moved++;
+    }
+    expect(moved).toBeGreaterThan(500); // most fish make a real change of height
+  });
+
+  it('jellyfish drift slowly with a long vertical bob', () => {
+    const j = swimLane('jelly', 0.7, 'drifter', 'pulse');
+    expect(j.dur).toBeGreaterThanOrEqual(48);
+    expect(j.drift).toBeGreaterThan(0);
   });
 });

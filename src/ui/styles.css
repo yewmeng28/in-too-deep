@@ -377,3 +377,13 @@ html, body { margin: 0; width: 100%; height: 100%; position: fixed; background: 
 .hlabel { pointer-events: auto; cursor: pointer; font: inherit; color: inherit; touch-action: manipulation; }
 .hlabel b i { font-style: normal; color: #ffe27a; margin-left: .15em; }
 .hlabel:active { transform: translateX(-50%) scale(.95); background: rgba(40, 70, 110, .95); }
+
+/* tank life: fish wander up and down as well as across; seabed creatures stay on the sand (the clam never moves) */
+.tf .drift { animation: tdrift var(--vdur, 12s) ease-in-out var(--vdelay, 0s) infinite alternate; }
+@keyframes tdrift { from { transform: translateY(0); } to { transform: translateY(var(--dy, 0vh)); } }
+.tf.seabed, .tf.bottom { top: auto; bottom: var(--b); }
+.tf.seabed .bob { animation: none; }
+.tf.still { animation: none; left: var(--x); }
+.tf.still .fr { animation: none; }
+.tf.still .drift { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tf .drift { animation: none; } }

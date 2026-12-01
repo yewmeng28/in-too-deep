@@ -47,6 +47,18 @@ export const hasGills = (speciesId: string): boolean => {
   return (m === 'swim' || m === 'sway' || speciesId === 'stingray' || speciesId === 'obsidian-ray') && speciesId !== 'sea-turtle';
 };
 
+/**
+ * Where in the tank a creature lives: on the sand (crabs crawl, the clam just sits), gliding along the bottom (rays, flatfish), drifting
+ * slowly mid-water (jellyfish, nautilus), or anywhere in open water (everything else).
+ */
+export type Habitat = 'seabed' | 'bottom' | 'drifter' | 'open';
+const HABITAT: Record<string, Habitat> = {
+  'hermit-crab': 'seabed', 'cinder-crab': 'seabed', 'pearl-clam': 'seabed',
+  stingray: 'bottom', 'obsidian-ray': 'bottom', flounder: 'bottom',
+  jellyfish: 'drifter', nautilus: 'drifter',
+};
+export const habitatOf = (speciesId: string): Habitat => HABITAT[speciesId] ?? 'open';
+
 export interface FishKind {
   speciesId: string;
   tier: number;
@@ -54,6 +66,7 @@ export interface FishKind {
   /** on-screen size multiplier from the species data (tilapia 0.75) */
   sizeScale: number;
   motion: Motion;
+  habitat: Habitat;
   /** does it blow the odd bubble out near its gills? */
   gills: boolean;
 }
@@ -63,10 +76,10 @@ export function describeFish(spriteKey: string): FishKind | null {
     const key = spriteKey.slice('fish-ab-'.length);
     const ab = ABERRATIONS.find((a) => aberrationKey(a) === key);
     const base = ab ? SPECIES[ab.speciesId] : undefined;
-    return base ? { speciesId: base.id, tier: base.tier, aberrant: true, sizeScale: base.sizeScale, motion: motionOf(base.id), gills: hasGills(base.id) } : null;
+    return base ? { speciesId: base.id, tier: base.tier, aberrant: true, sizeScale: base.sizeScale, motion: motionOf(base.id), habitat: habitatOf(base.id), gills: hasGills(base.id) } : null;
   }
   const sp = SPECIES[spriteKey.replace(/^fish-/, '')];
-  return sp ? { speciesId: sp.id, tier: sp.tier, aberrant: false, sizeScale: sp.sizeScale, motion: motionOf(sp.id), gills: hasGills(sp.id) } : null;
+  return sp ? { speciesId: sp.id, tier: sp.tier, aberrant: false, sizeScale: sp.sizeScale, motion: motionOf(sp.id), habitat: habitatOf(sp.id), gills: hasGills(sp.id) } : null;
 }
 
 export type TankCheck = { ok: true } | { ok: false; reason: string };
@@ -91,8 +104,14 @@ export function tankCheck(tank: TankLevel, spriteKey: string, count: number): Ta
 
 /** Where and how a fish swims in the tank screen. Stable for a given fish id, so adding or removing a fish never reshuffles the rest. */
 export interface SwimLane {
-  /** distance from the top, % of the screen (always on screen, above the sand) */
+  /** distance from the top, % of the screen (always on screen, above the sand); ignored when `bottom` is set */
   top: number;
+  /** for creatures that live on or near the sand: distance from the BOTTOM of the screen, %, else null */
+  bottom: number | null;
+  /** a creature that never swims about (the clam): it sits at `x` */
+  still: boolean;
+  /** where a still creature sits, % from the left */
+  x: number;
   /** seconds for one crossing */
   dur: number;
   /** animation-delay in seconds: 0 or negative, so the fish starts part-way across (never invalid) */
@@ -103,27 +122,58 @@ export interface SwimLane {
   cycle: number;
   /** animation-delay for the frame strip, seconds (0 or negative, within one cycle): fish do not all flick their tails in step */
   frameDelay: number;
+  /** vertical wander: the fish drifts between its lane and (lane + drift), in % of the screen height (negative = up), and back */
+  drift: number;
+  /** seconds for one trip of that vertical wander, and its starting offset (0 or negative) - different from the horizontal pace, so paths loop */
+  driftDur: number;
+  driftDelay: number;
 }
 
-export function swimLane(id: string, sizeScale: number): SwimLane {
+export function swimLane(id: string, sizeScale: number, habitat: Habitat = 'open', motion: Motion = 'swim'): SwimLane {
   let h = 7;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   // mix the bits so ids that differ only in their last character still get very different lanes
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
   h = (h ^ (h >>> 15)) >>> 0;
-  const dur = 16 + (h % 20);
+  // crossing time: ordinary fish 16-35 s; things that creep or drift are slow
+  const dur = habitat === 'seabed' ? 60 + (h % 40) : habitat === 'drifter' ? 48 + (h % 30) : habitat === 'bottom' ? 26 + (h % 20) : 16 + (h % 20);
   // swim speed = 1 / dur: the quickest crossings (16 s) beat in 0.5 s, the slowest (36 s) in 1.1 s; size slows the beat a little
-  const speed = (36 - dur) / 20;
+  const speed = Math.min(1, Math.max(0, (36 - Math.min(dur, 36)) / 20));
   const cycle = Math.round((1.1 - 0.6 * speed) * (0.9 + 0.2 * Math.min(2, Math.max(0.5, sizeScale))) * 100) / 100;
   // >>> (unsigned) matters: a signed >> goes negative for half of all ids, which put fish off-screen and made the delay invalid CSS
+  const laneA = 5 + ((h >>> 4) % 52);
+  let top = laneA;
+  let bottom: number | null = null;
+  let drift: number;
+  let driftDur = 9 + ((h >>> 18) % 15);
+  if (habitat === 'seabed') {
+    bottom = 11.5 + ((h >>> 4) % 3); // standing on the sand
+    drift = 0;
+  } else if (habitat === 'bottom') {
+    bottom = 12.5 + ((h >>> 4) % 8); // gliding just above it
+    drift = ((h >>> 21) % 7) - 3; // a gentle rise and fall
+    driftDur = 7 + ((h >>> 18) % 7);
+  } else if (habitat === 'drifter') {
+    top = 8 + ((h >>> 4) % 34);
+    drift = 6 + ((h >>> 21) % 16); // a long, slow bob
+    driftDur = 14 + ((h >>> 18) % 16);
+  } else {
+    drift = 5 + ((h >>> 21) % 52) - laneA; // to another lane, up or down: fish change height as they swim
+  }
   return {
-    top: 5 + ((h >>> 4) % 52),
+    top,
+    bottom,
+    still: motion === 'still',
+    x: 4 + ((h >>> 11) % 76),
     dur,
     delay: -((h >>> 9) % dur),
     width: Math.min(24, Math.max(6, 7 + sizeScale * 9)),
     cycle,
     frameDelay: -(((h >>> 13) % 1000) / 1000) * cycle,
+    drift,
+    driftDur,
+    driftDelay: -((h >>> 7) % driftDur),
   };
 }
 

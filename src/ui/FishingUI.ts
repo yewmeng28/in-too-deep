@@ -1105,8 +1105,10 @@ export class FishingUI {
     $(this.el, 'tankFishes').innerHTML = p.tank
       .map((f) => {
         const kind = describeFish(f.spriteKey);
-        const lane = swimLane(f.id, kind?.sizeScale ?? 0.75);
-        return `<div class="tf${f.aberrant ? ' ab' : ''}${f.id === this.tankSel ? ' sel' : ''}" data-fid="${f.id}"${kind?.gills ? ` data-gill="${gillAnchor(f.spriteKey).join(',')}"` : ''} title="${f.name}" style="--y:${lane.top}%;--dur:${lane.dur}s;--delay:${lane.delay}s;--w:${lane.width.toFixed(1)}%;--fd:${lane.frameDelay}s;--cyc:${lane.cycle}s"><div class="bob">${this.fishFrames(f.spriteKey, f.name)}</div></div>`;
+        const lane = swimLane(f.id, kind?.sizeScale ?? 0.75, kind?.habitat ?? 'open', kind?.motion ?? 'swim');
+        const place = lane.bottom !== null ? `--b:${lane.bottom.toFixed(1)}%;` : `--y:${lane.top}%;`;
+        const habitat = kind?.habitat ?? 'open';
+        return `<div class="tf ${habitat}${lane.still ? ' still' : ''}${f.aberrant ? ' ab' : ''}${f.id === this.tankSel ? ' sel' : ''}" data-fid="${f.id}"${kind?.gills ? ` data-gill="${gillAnchor(f.spriteKey).join(',')}"` : ''} title="${f.name}" style="${place}--x:${lane.x}%;--dur:${lane.dur}s;--delay:${lane.delay}s;--w:${lane.width.toFixed(1)}%;--fd:${lane.frameDelay}s;--cyc:${lane.cycle}s;--dy:${lane.drift}vh;--vdur:${lane.driftDur}s;--vdelay:${lane.driftDelay}s"><div class="drift"><div class="bob">${this.fishFrames(f.spriteKey, f.name)}</div></div></div>`;
       })
       .join('');
     if (this.tankSel && !p.tank.some((x) => x.id === this.tankSel)) this.selectTankFish(null);

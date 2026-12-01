@@ -4,6 +4,7 @@ import { DEFAULT_SESSION_CONFIG, FishingSession, type SessionSnapshot } from './
 import { DEFAULT_LOCATION, getLocation, LOCATIONS, type LocationDef } from './core/locations';
 import type { HookConfig } from './core/HookingSystem';
 import type { TankCheck } from './core/aquarium';
+import { createGameCloud, type GameCloud } from './cloud';
 import { effectiveGear, Progress, sailCheck, type CatchRecord } from './core/progression';
 import { researchPointsFor, type TechniqueId } from './core/research';
 import { Codex } from './core/codex';
@@ -24,6 +25,8 @@ import { FishingUI } from './ui/FishingUI';
  * "frame" (poll input → advance session → render → update HUD) per Phaser update.
  */
 export class GameApp {
+  /** online saving (Supabase), or null when this build has no Supabase settings */
+  readonly cloud: GameCloud | null = createGameCloud(() => location.reload());
   readonly session: FishingSession;
   readonly audio = new AudioFx();
   readonly codex = new Codex();
@@ -70,6 +73,7 @@ export class GameApp {
     this.settings = loadSettings();
     this.applySettings();
     this.ui = new FishingUI(this, root);
+    void this.initCloud();
     this.motion.onStatus((s) => this.ui.onMotionStatus(s));
 
     document.addEventListener('visibilitychange', () => {
@@ -91,6 +95,19 @@ export class GameApp {
       input: { activePointers: 1 },
       scene: [new HarbourScene(this), new FishingScene(this)],
     });
+  }
+
+  /** Restore the online session (or finish a magic-link sign-in) and keep the save in step with the cloud. */
+  private async initCloud(): Promise<void> {
+    const c = this.cloud;
+    if (!c) return;
+    c.client.onChange((u) => {
+      if (u) void c.sync.start();
+      else c.sync.stop();
+    });
+    const user = await c.client.init();
+    if (user) void c.sync.start();
+    if (c.client.lastAuthError) this.ui.account.open();
   }
 
   /** Re-measure the Phaser canvas (after a rotation or other viewport change). */

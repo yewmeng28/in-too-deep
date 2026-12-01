@@ -3,6 +3,7 @@ import type { SessionSnapshot } from '../core/FishingSession';
 import type { GameApp } from '../GameApp';
 import type { MotionStatus } from '../input/MotionController';
 import type { TouchButton } from '../input/TouchController';
+import { AccountUI } from './AccountUI';
 import { CalibrationUI } from './CalibrationUI';
 
 import { aberrantSpriteUrl, fishAnimUrl, gillAnchor, harbourAsset, scenePreviewUrl, spriteUrlFromKey } from '../assets';
@@ -56,6 +57,7 @@ const $ = <T extends HTMLElement>(root: ParentNode, id: string): T => {
 export class FishingUI {
   private el!: HTMLElement;
   private cal: CalibrationUI;
+  readonly account: AccountUI;
   private last: Record<string, string> = {};
   private modal = 0;
   private toastTimer = 0;
@@ -68,12 +70,13 @@ export class FishingUI {
   ) {
     this.build();
     this.cal = new CalibrationUI(app, this.el);
+    this.account = new AccountUI(app.cloud, this.el, () => this.refreshCloudChip());
     this.bind();
   }
 
   /** true while a full-screen overlay should pause the game */
   get blocking(): boolean {
-    return this.modal > 0 || this.cal.open;
+    return this.modal > 0 || this.cal.open || this.account.isOpen;
   }
 
   isPortrait(): boolean {
@@ -305,6 +308,7 @@ export class FishingUI {
             <button class="btn big" data-id="startTouch">PLAY WITH TOUCH</button>
           </div>
           <p class="title-stats" data-id="titleStats"></p>
+          <button class="btn title-account" data-id="titleAccount">☁ ACCOUNT &amp; SAVES <span data-id="titleCloud"></span></button>
           <p class="small title-keys">Keyboard: ←/→ (↑/↓) aim &amp; counter · Space cast / hook · hold E reel · C recalibrate · Esc pause</p>
         </div>
       </div>
@@ -329,6 +333,7 @@ export class FishingUI {
             <button class="btn" data-id="setRecal">RECALIBRATE</button>
             <button class="btn" data-id="setMotion">ENABLE MOTION</button>
           </div>
+          <button class="btn" data-id="setAccount">☁ ACCOUNT &amp; SAVES</button>
           <p class="small" data-id="setDbg"></p>
           <button class="btn primary" data-id="setClose">DONE</button>
         </div>
@@ -444,6 +449,11 @@ export class FishingUI {
       this.refreshHold();
     });
     click('openTank', () => this.openTank());
+    click('titleAccount', () => this.account.open());
+    click('setAccount', () => {
+      this.show('settingsOv', false);
+      this.account.open();
+    });
     click('tankBack', () => this.closeOv('tankScr'));
     click('tankCollect', () => {
       const n = app.collectTips();
@@ -938,6 +948,16 @@ export class FishingUI {
     this.modal = Math.max(0, this.modal - (this.dest ? 1 : 0));
     this.dest = false;
     $(this.el, 'destOv').classList.add('hidden');
+  }
+
+  /** the little status text on the title screen's account button */
+  private refreshCloudChip(): void {
+    const c = this.app.cloud;
+    const chip = this.el.querySelector<HTMLElement>('[data-id="titleCloud"]');
+    if (!chip) return;
+    const user = c?.client.user;
+    const st = c?.sync.state.status;
+    chip.textContent = !c ? '' : !user ? '· save online' : st === 'conflict' ? '· choose a save!' : st === 'syncing' ? '· syncing…' : st === 'error' ? '· offline' : user.isAnonymous ? '· guest, saved' : '· saved';
   }
 
   private refreshHold(): void {

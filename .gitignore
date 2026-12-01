@@ -5,3 +5,6 @@ dist
 __pycache__/
 *.pyc
 smoke-out/
+
+# Supabase CLI local link state
+supabase/.temp/

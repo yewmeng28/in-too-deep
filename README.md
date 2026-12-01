@@ -12,6 +12,10 @@
   <a href="https://github.com/yewmeng28/in-too-deep/actions/workflows/ci.yml"><img src="https://github.com/yewmeng28/in-too-deep/actions/workflows/ci.yml/badge.svg" alt="CI" align="center"></a>
 </p>
 
+<table>
+<tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/01-start.png" alt="The title screen" width="100%"><br><sub><b>The title.</b> A dusk seascape, a lighthouse and a lone boat.</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02-harbour.png" alt="The harbour hub" width="100%"><br><sub><b>Your harbour.</b> Tap a shop sign to go in, or sail out to fish.</sub></td></tr>
+</table>
+
 ---
 
 ## The game
@@ -26,21 +30,29 @@ Everything is pixel art, and all of it is drawn by scripts in this repo.
 - **8 fishing locations**, each with its own scenery, weather and fish, from Stillwater Lake to Sunken Atlantis.
 - **41 species and 101 aberrant forms.** Now and then the fish on your line is *wrong*: a hollow sardine, a koi made of embers, a fish wearing a goldfish bowl. Aberrant catches fight differently, sell for triple and fill your aberration log.
 - **A living harbour hub** with a Fish Market, Gear Shop, Boat Workshop and Research Journal. Tap any shop sign to go in.
-- **A hull you pack.** Fish take up slots by weight (a sardine is one, a great white eight), and you fit them into your hull's grid like pieces. A bigger hull gives more slots. A heavy load also slows the sail home, which faster boats and research shorten.
+- **A hull you pack.** Fish take up slots by weight (a sardine is one, a great white eight), and you fit them into your hull's grid like pieces. A bigger hull gives more slots, and a heavy load slows the sail home.
 - **Progression you choose.** 7 rods, 4 boats, 4 hull sizes and 9 research techniques. Places unlock by fish caught *or* rod strength, and the late game needs the right boat too.
 - **A fincyclopedia.** Every species and aberrant form you land is recorded with its heaviest and lightest catch.
-- **Your own aquarium.** Keep the fish you love instead of selling them, watch them swim, and let visitors tip you for the rare ones (see below).
+- **Your own aquarium.** Keep the fish you love instead of selling them, watch them swim, and let visitors tip you for the rare ones.
 
 ---
 
 ## How to play
 
+<table>
+<tr><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/06-aiming.png" alt="Aiming" width="100%"><br><sub><b>1 · Aim.</b> Tilt to move the target across the lake.</sub></td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/09-bite.png" alt="A bite" width="100%"><br><sub><b>2 · Hook.</b> The bobber dips: flick up inside the window.</sub></td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/11-fight.png" alt="Fighting a fish" width="100%"><br><sub><b>3 · Fight.</b> Tilt against the pull, hold REEL.</sub></td></tr>
+</table>
+
 1. **Aim** by tilting left/right (and forward/back for distance). Every rod can reach the whole lake; a better rod just means a longer line, in metres.
-2. **Cast** with a wrist flick (pull back, swing forward) or the CAST button.
-3. **Wait** for a bite. A faster bobber means a fish is interested.
-4. **Hook** it inside the 1.5 s window: a flick up or the HOOK! button. A *perfect* hook starts the fight with the fish closer.
-5. **Fight.** Watch the pull meter: the red dot is where the fish pulls, the white dot is your tilt. Tilt **against** it, **hold REEL**, and let go when the line goes amber or red. Tension, stamina and distance are all in one panel.
-6. **Land it.** It is stowed in your hull grid (no room? make some, or let it go). You sell fish and add them to your aquarium back at the harbour, so you sail home with the catch: a heavy hull makes the trip longer. (Research the **Courier** to send fish home from the sea instead.)
+2. **Cast** with a wrist flick (pull back, swing forward) or the CAST button, then **wait** for a bite. A faster bobber means a fish is interested.
+3. **Hook** it inside the 1.5 s window: a flick up or the HOOK! button. A *perfect* hook starts the fight with the fish closer.
+4. **Fight.** Watch the pull meter: the red dot is where the fish pulls, the white dot is your tilt. Tilt **against** it, **hold REEL**, and let go when the line goes amber or red. Tension, stamina and distance are all in one panel.
+5. **Land it.** It is stowed in your hull grid (no room? make some, or let it go).
+6. **Sail home** and sell your catch or add it to your aquarium. A heavy hull makes the trip longer. (Research the **Courier** to send fish home from the sea instead.)
+
+<table>
+<tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/12-result.png" alt="The catch card" width="100%"><br><sub><b>A catch.</b> Weight, worth, difficulty and what it earned in research.</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/12b-fish-info.png" alt="A fish info page" width="100%"><br><sub><b>Fish info.</b> Size, your heaviest and lightest, where it lives, its aberrant forms.</sub></td></tr>
+</table>
 
 ### Controls
 
@@ -54,7 +66,15 @@ Everything is pixel art, and all of it is drawn by scripts in this repo.
 
 ---
 
-## The world
+## Eight places to fish
+
+<table>
+<tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/03-destinations.png" alt="Choosing where to fish" width="100%"><br><sub><b>Pick a spot.</b> Each location shows its fish and what it costs to reach.</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02c-locked-destinations.png" alt="Locked locations" width="100%"><br><sub><b>Earn your way.</b> Places open by fish caught or rod strength, and the deepest need the right boat.</sub></td></tr>
+</table>
+
+<table>
+<tr><td width="25%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/04-stillwater.png" alt="Stillwater Lake" width="100%"><br><sub><b>Stillwater Lake</b> </sub></td><td width="25%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/04-jadelotus.png" alt="Jade Lantern Lagoon" width="100%"><br><sub><b>Jade Lantern Lagoon</b> </sub></td><td width="25%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/04-trench.png" alt="The Trench" width="100%"><br><sub><b>The Trench</b> </sub></td><td width="25%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/04-atlantis.png" alt="Sunken Atlantis" width="100%"><br><sub><b>Sunken Atlantis</b> </sub></td></tr>
+</table>
 
 | Location | Feel | Opens with |
 |---|---|---|
@@ -69,20 +89,49 @@ Everything is pixel art, and all of it is drawn by scripts in this repo.
 
 The first five open with fish *or* a strong enough rod. The deepest three need real catching *and* the right boat, with no rod shortcut.
 
-## Grow your harbour
+---
 
-- **Gear Shop:** seven rods, each reeling faster, straining the line less and casting further.
+## A harbour to grow
+
+Sell fish for coins, then spend them. Tap a shop sign (or the building itself) to go in.
+
+<table>
+<tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02h-fish-market.png" alt="The Fish Market" width="100%"><br><sub><b>Fish Market.</b> Sell your catch for coins.</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02d-gear-shop.png" alt="The Gear Shop" width="100%"><br><sub><b>Gear Shop.</b> Seven rods: faster reeling, gentler on the line, longer casts.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02f-boat-workshop.png" alt="The Boat Workshop" width="100%"><br><sub><b>Boat Workshop.</b> Four boats that open the far waters and sail home faster, and four hull sizes.</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02g-research.png" alt="The Research Journal" width="100%"><br><sub><b>Research Journal.</b> Landing fish earns points to spend on nine permanent techniques.</sub></td></tr>
+</table>
+
+- **Gear Shop:** each rod reels faster, strains the line less and casts further.
 - **Boat Workshop:** four boats (they gate the far waters and sail home faster) and four hull sizes (more storage slots).
-- **Research Journal:** landing fish earns research points (more for hard fish, first-ever species and new aberrations). Spend them on nine permanent techniques: a longer hook window, gentler line strain, quicker bites, faster reeling, tireless pursuit, better sale prices, more aberrations, a quicker sail home, and a courier that sends fish home from the sea.
-- **Fish Market:** sell the hold for coins.
+- **Research Journal:** points come from landing fish (more for hard fish, first-ever species and new aberrations). Spend them on a longer hook window, gentler line strain, quicker bites, faster reeling, tireless pursuit, better sale prices, more aberrations, a quicker sail home, and a **courier** that sends fish home from the sea.
 
-### Your aquarium
+---
 
-Instead of selling a fish, keep it. The aquarium is a full-screen tank where your fish swim, turn and blow bubbles from their gills. Tap a fish to see its weight and value.
+## Pack your hull, sail home
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02i-aquarium.png" alt="The aquarium: a Reef Tank with koi, a sea turtle, a jellyfish and two aberrant fish swimming" width="760">
-</p>
+<table>
+<tr>
+<td width="55%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02l-hull-storage.png" alt="The hull storage grid" width="100%"></td>
+<td width="45%" valign="top">
+
+Your hull is a grid, and every fish is a piece. A sardine takes one slot; a perch two or three; a swordfish six; a great white eight. Tap a fish to pick it up, tap a free spot to put it down (green means it fits), turn it, or **AUTO-PACK** the lot.
+
+No room for a big catch? It waits on deck until you make space, sell it or let it go.
+
+Sailing home takes longer the heavier your cargo is. A faster boat and the **Tailwind** research shorten the trip; an empty hull sails home at once.
+
+</td>
+</tr>
+</table>
+
+---
+
+## Your aquarium
+
+Instead of selling a fish, keep it. The aquarium is a full-screen tank where your fish swim, turn and blow bubbles from their gills; crabs crawl along the sand and the clam stays put. Tap a fish to see its weight and value.
+
+<table>
+<tr><td width="60%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02i-aquarium.png" alt="The aquarium, a Reef Tank with twelve fish swimming" width="100%"><br><sub><b>The tank.</b> Kept fish swim, wander up and down and blow bubbles. Aberrant ones glow.</sub></td><td width="40%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02k-aquarium-manage.png" alt="Managing the aquarium" width="100%"><br><sub><b>Manage & upgrade.</b> Choose what to keep, see what each fish earns, and upgrade the tank.</sub></td></tr>
+</table>
 
 | Tank | Cost | Fish | Takes species up to | Aberrant forms |
 |---|---|---|---|---|
@@ -97,7 +146,18 @@ A fish that does not fit tells you why (*"Too big for the Glass Tank – needs t
 
 ---
 
-## Screenshots
+## A fincyclopedia of the strange
+
+<table>
+<tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02e-collection.png" alt="The fish collection" width="100%"><br><sub><b>The collection.</b> 41 species, locked silhouettes until you land them.</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/02b-aberration-log.png" alt="The aberration log" width="100%"><br><sub><b>The aberration log.</b> 101 strange forms to find, each with its own trait.</sub></td></tr>
+</table>
+
+---
+
+## All screenshots
+
+<details>
+<summary>Every screen, from a real playthrough (refreshed by CI on every push)</summary>
 
 <!-- SCREENSHOTS:START -->
 _Generated by CI from a real headless-Chrome playthrough on every push to `main` (see `.github/workflows/ci.yml`)._
@@ -136,6 +196,8 @@ _Generated by CI from a real headless-Chrome playthrough on every push to `main`
 <tr><td width="50%"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/04-cinder.png" alt="Cinder Caldera"><br><sub>Cinder Caldera</sub></td><td width="50%"><img src="https://raw.githubusercontent.com/yewmeng28/in-too-deep/screenshots/04-atlantis.png" alt="Sunken Atlantis"><br><sub>Sunken Atlantis</sub></td></tr>
 </table>
 <!-- SCREENSHOTS:END -->
+
+</details>
 
 ---
 

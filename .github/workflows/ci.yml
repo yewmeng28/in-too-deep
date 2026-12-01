@@ -151,6 +151,10 @@ jobs:
       - name: Build for the Pages URL
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # online saving: set these as repository VARIABLES (Settings > Secrets and variables > Actions > Variables). The anon key is public by design.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VITE_OAUTH_PROVIDERS: ${{ vars.OAUTH_PROVIDERS }} # optional, e.g. apple,google
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

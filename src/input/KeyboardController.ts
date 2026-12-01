@@ -25,6 +25,13 @@ export interface KeyTarget {
   removeEventListener(type: 'keydown' | 'keyup' | 'blur', fn: (e: any) => void): void;
 }
 
+/** Is this event aimed at a text field? Then the keys belong to the field, not the game. */
+export function isTyping(target: unknown): boolean {
+  const t = target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
+  const tag = t?.tagName?.toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!t?.isContentEditable;
+}
+
 /** Desktop development fallback. Space = cast / hook / fish again, hold E = reel, arrows = aim / counter. */
 export class KeyboardController {
   private down = new Set<string>();
@@ -48,7 +55,8 @@ export class KeyboardController {
     this.target?.removeEventListener('blur', this.onWinBlur);
   }
 
-  private onKeyDown = (e: { code: string; repeat?: boolean; preventDefault?: () => void }): void => {
+  private onKeyDown = (e: { code: string; repeat?: boolean; preventDefault?: () => void; target?: unknown }): void => {
+    if (isTyping(e.target)) return; // typing in a text box (the email field): W A S D E C Space are just letters
     const b = this.bindings;
     const handled = [b.left, b.right, b.up, b.down, b.action, b.reel, b.pause, b.recalibrate].some((k) => k.includes(e.code));
     if (handled) e.preventDefault?.();
